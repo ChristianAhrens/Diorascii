@@ -18,6 +18,21 @@ set_tests_properties(diorascii_rejects_an_unknown_audio_layout PROPERTIES WILL_F
 add_test(NAME diorascii_rejects_an_audio_layout_without_a_value COMMAND diorascii --audio-layout)
 set_tests_properties(diorascii_rejects_an_audio_layout_without_a_value PROPERTIES WILL_FAIL TRUE)
 
+# Sound-design options: the list, and requests that are refused before any sound device is opened.
+add_test(NAME diorascii_lists_the_sounds COMMAND diorascii --list-sounds)
+set_tests_properties(diorascii_lists_the_sounds PROPERTIES PASS_REGULAR_EXPRESSION "mountains\\.eagle +object +eagle cry")
+add_test(NAME diorascii_rejects_an_unknown_sound COMMAND diorascii --sound forest.kazoo)
+set_tests_properties(diorascii_rejects_an_unknown_sound PROPERTIES PASS_REGULAR_EXPRESSION "unknown sound 'forest\\.kazoo'")
+add_test(NAME diorascii_rejects_sounds_of_two_scenes COMMAND diorascii --sound mountains.eagle,aquarium.whale)
+set_tests_properties(diorascii_rejects_sounds_of_two_scenes PROPERTIES PASS_REGULAR_EXPRESSION "different scenes")
+add_test(NAME diorascii_rejects_a_sound_option_without_a_sound COMMAND diorascii --night)
+set_tests_properties(diorascii_rejects_a_sound_option_without_a_sound PROPERTIES PASS_REGULAR_EXPRESSION "--night works only with --sound")
+foreach(bad "--level;loud" "--at;1" "--at;0,0,0" "--seconds;0")
+  string(MAKE_C_IDENTIFIER "${bad}" bad_name)
+  add_test(NAME diorascii_rejects${bad_name} COMMAND diorascii --sound city.siren ${bad})
+  set_tests_properties(diorascii_rejects${bad_name} PROPERTIES PASS_REGULAR_EXPRESSION "usage: diorascii")
+endforeach()
+
 # Not a test: CPU cost of the ambient synth per scene and layout (run by scripts/bench-audio.sh).
 add_executable(diorascii_bench_audio bench_audio.cpp)
 target_link_libraries(diorascii_bench_audio PRIVATE diorascii_core)

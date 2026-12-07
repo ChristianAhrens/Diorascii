@@ -4,19 +4,16 @@
 #pragma once
 #include <cstdint>
 
+#include "core/ambience_kind.h"
 #include "core/layout.h"
 #include "core/rng.h"
 #include "core/spatializer.h"
+#include "core/sounds.h"
 #include "core/soundstage.h"
 
 namespace dio {
 
 class World;
-
-/// What a scene sounds like.
-enum class AmbientKind { Silent, Forest, Aquarium, Desert, Moon, Mountains, City };
-/// Number of AmbientKind values.
-inline constexpr int kAmbientKinds = 7;
 
 /// What the sound should reflect right now. All levels run from 0 to 1.
 /// The audio backends hand the whole struct to the audio thread as one copy (core/seqlock.h), so a
@@ -111,6 +108,24 @@ class Ambience {
   void setLayout(const Layout& layout);
   /// The layout the synth renders for.
   const Layout& layout() const { return layout_; }
+  /// Lets one sound be heard or silences it (all are heard at first). A silenced sound is still
+  /// computed and makes the same random draws, so the others do not change; only its contribution is
+  /// dropped, before the soft clipper. Takes effect at once, without a fade: set it before rendering,
+  /// not while a device plays.
+  void setSoundOn(SoundId id, bool on) { gate_[static_cast<int>(id)] = on ? 1.0f : 0.0f; }
+  /// setSoundOn() for every sound.
+  void setAllSoundsOn(bool on);
+  /// True if the sound is heard.
+  bool soundOn(SoundId id) const { return gate(id) > 0; }
+  /// Starts a sound that otherwise waits for the synth's own random timer (or for its level to arrive
+  /// again), at the next render call, and drops what is left of its earlier occurrences. That occurrence
+  /// is then the only one: the timer plans no further one (the bubbles are a stream and keep coming; the
+  /// monster's roar and the screech share a timer, so with both triggered each is heard once). It starts only
+  /// if its parameters let it (an eagle needs day, a whale a whale near). A sound that a counter of
+  /// AmbientParams starts, and one that is always on, is not affected.
+  void trigger(SoundId id);
+  /// The output rate in Hz.
+  int sampleRate() const { return rate_; }
   /// Hands the synth a one-off sound with its place (see SoundEvent). The events wait until the next
   /// render call; at most kMaxPendingEvents are kept (the newest), and they are dropped after that
   /// call. Not used by any sound yet (the scenes switch to it in phase 6 of the multichannel plan);
@@ -126,6 +141,15 @@ class Ambience {
   static constexpr int kMaxPendingEvents = 32;
 
  private:
+  /// The factor of a sound's contribution: 1 or 0. It goes in as the leftmost factor of a product
+  /// (or in a statement of its own), so that the compiler fuses multiplications and additions as it
+  /// would without it and the output stays bit for bit the same.
+  float gate(SoundId id) const { return gate_[static_cast<int>(id)]; }
+  /// After a timer has planned the next occurrence of a sound: cancels it if the sound was triggered. The
+  /// planning's random draw has been made by then, so the other sounds do not change.
+  void holdIfOnce(SoundId id, double& next) const {
+    if (once_[static_cast<int>(id)]) next = kNever;
+  }
   /// Moves `v` towards `target`; `k` is the per-sample smoothing coefficient.
   static void approach(float& v, float target, float k) { v += (target - v) * k; }
   /// One-pole smoothing coefficient for a time constant in seconds.
@@ -140,8 +164,8 @@ class Ambience {
   /// Schedules a clap `delay` seconds from now with the given loudness (0 to 1).
   void clap(double delay, double gain, bool strike = false);
   /// A rising bubble blip, `delay` seconds from now. `f0` is its starting pitch in Hz. It is heard from `at`
-  /// if given, else from a random place in front (the synth's old random pan).
-  void bubble(double delay, float f0, float dur, float amp, const Source* at = nullptr);
+  /// if given, else from a random place in front (the synth's old random pan). `sound` says which sound it is.
+  void bubble(SoundId sound, double delay, float f0, float dur, float amp, const Source* at = nullptr);
   /// One sample of the aquarium's sound: `out[c]` for each bed chain `c` below `chains_` (the others stay as they were).
   void aquariumSample(const AmbientParams& p, float out[kMaxChannels]);
   /// One sample of the desert's sound, per bed chain as for the aquarium.
@@ -252,6 +276,10 @@ class Ambience {
   };
 
   Layout layout_;                               ///< the speakers to render for
+  float gate_[kSoundCount];                     ///< 1 for a sound that is heard, 0 for a silenced one
+  bool once_[kSoundCount] = {};                 ///< triggered: its timer plans nothing after the next occurrence
+  int roarsLeft_ = -1;                          ///< roars the shared timer of the monsters may still start (-1: no limit)
+  static constexpr double kNever = 1e300;       ///< a time no render reaches
   int8_t feed_[kMaxChannels];                   ///< what each output channel plays (a Feed or a chain index)
   int speakerOf_[kMaxChannels];                 ///< the output channel that each bed chain plays on (-1 if none)
   Place place_[kPlaceCount];                    ///< the placed sources
@@ -315,6 +343,7 @@ class Ambience {
   struct Bubble {
     double start = 0;
     float f0 = 0, dur = 0.1f, amp = 0, pan = 0.5f;
+    SoundId sound = SoundId::AquariumBubbles;  ///< bubbles, nibbles and the submarine's gas share the slots
   };
   Bubble bubbles_[10];
   float lowHum_, lowMuffle_, lowDeep_;              ///< aquarium filter coefficients

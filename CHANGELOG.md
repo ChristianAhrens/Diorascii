@@ -10,6 +10,7 @@ the GitHub release (see "Releasing" in the README).
 
 ## [Unreleased]
 ### Added
+- Added tools for sound design: `--list-sounds` prints every synthesized sound, and `--sound` plays any selection of one scene once through the app's stereo or immersive output, with options for length, level, place, night, storm and fade-in
 
 ### Changed
 

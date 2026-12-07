@@ -81,6 +81,11 @@ notarized `.pkg` (needs the owner's keychain), the `._` AppleDouble entries seen
 `com.apple.provenance` attribute of the build host), the Inno Setup script and the Windows install/upgrade/uninstall test, the
 `.deb`/`.rpm` builds and their dependency detection, and the workflow YAML beyond syntax.
 
+**2026-12-07** (after v1.4.0) For tuning the sound design the owner asked for a command line mode that lists every synthesized
+sound and plays chosen ones through the same stereo or immersive path as the app. Sound beds count as sounds, so a playback is a
+composition; it plays once and exits. Built with a later object-based renderer in mind (stable sound ids, see
+[sound-audition.md](sound-audition.md)); stems and separate outputs are not built.
+
 ## What was not done, on purpose
 
 - No classic mode, no curses backend, no scripting layer, no ECS.

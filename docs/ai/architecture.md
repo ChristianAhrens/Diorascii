@@ -8,7 +8,7 @@ State as of v1.2.0 plus the unreleased work of 2026-11-09 (see CHANGELOG `[Unrel
 src/core   (no I/O, deterministic per seed; library diorascii_core)
   Rng, Frame/Cell, Sprite/Props, SceneDef, AssetPack, World + Entity + behaviors, shading.h (light and
   haze applied to colors, shared by renderers), Menu,
-  Ambience (sound synth)            + generated embedded_assets.cpp and version.h
+  Ambience (sound synth), sound catalogue, Audition   + generated embedded_assets.cpp and version.h
         |  Frame = grid of {codepoint, fg, bg, attrs}          ^  Action (input)
         v                                                       |
 src/term   VT/ANSI encoder (vt.cpp) + Terminal (terminal_posix.cpp | terminal_win.cpp)
@@ -115,6 +115,11 @@ fills an interleaved float buffer of `layout().channels()` channels per frame (s
 audio thread reads one consistent copy of the parameters (a seqlock: the writer never waits, the reader retries a few times and otherwise keeps its last copy), never a mix of two updates; `EventRing<T, N>` in the same header is the lock-free, drop-oldest queue for the events of phase 5 (tested, not yet used). Playback is miniaudio 0.11.21 (Unlicense/MIT-0),
 playback only, decoding and engine compiled out, stderr silenced while the device opens (ALSA
 noise). On by default (owner, 2026-11-08); `--mute`, key `a` or the menu switch it; silent when no device exists (announced only for `--audio` or the `a` key).
+
+**Sound catalogue and audition** (2026-12-07). `core/sounds.h` names every synthesized sound, beds included, and `Ambience` can silence each one without
+changing the others (`gate(id)`); all are on in the app. `core/audition.*` prepares a synth to play a chosen set once, which the terminal program offers as
+`--list-sounds` and `--sound` (`AudioOutput::setPrepare` in both backends). Details and the rules for new sounds: [sound-audition.md](sound-audition.md).
+`AmbientKind` lives in `core/ambience_kind.h` so that the catalogue does not need the synth.
 
 **Layouts and the spatializer** (2026-11-13, phase 1 of `spatial-audio-plan.md`; **not yet used by the synth or the backends**).
 `src/core/layout.*` holds `Layout`: an ordered set of `Speaker`s (canonical `Channel`, azimuth in degrees with + to the right, elevation, weight)

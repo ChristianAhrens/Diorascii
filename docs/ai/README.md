@@ -15,6 +15,7 @@ rather than from the code, it is marked as such. Verify against the code before 
 | [apple-immersive-audio.md](apple-immersive-audio.md) | The path from miniaudio and custom channel maps to AVSampleBufferAudioRenderer: what was tried, measured and dropped, and how immersive multichannel sound and AirPods 3D audio work on macOS, tvOS and iOS (a reference for other projects) |
 | [spatial-audio-plan.md](spatial-audio-plan.md) | Plan (not implemented) for multichannel output up to 9.1.6 and spatial audio on HDMI and AirPods |
 | [external-renderer-prep.md](external-renderer-prep.md) | How the sound path is built (synthesis, stems, layout rendering) and what must be cut to send stems and ADM-OSC metadata to an external renderer (analysis, not implemented) |
+| [sound-audition.md](sound-audition.md) | The sound-design tool (`--list-sounds`, `--sound`): the sound catalogue, how a selection is driven and played, how to add or split a sound |
 
 User-facing documentation (sprite and scene file formats, CLI, keys) lives in the root
 [README.md](../../README.md) and is the reference for those formats; these docs do not repeat it.

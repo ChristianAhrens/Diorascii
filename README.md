@@ -98,6 +98,8 @@ macOS asks for confirmation (right-click, Open).
     diorascii --realtime            # let the time of day follow this computer's clock
     diorascii --user                # start in the user mode instead of the cycle mode (see "Cycle mode")
     diorascii --gallery             # print every sprite (art review)
+    diorascii --list-sounds         # print every synthesized sound (see "Tuning the sound design")
+    diorascii --sound mountains.eagle  # play chosen sounds once and exit
     diorascii --assets ./my-art     # add or override sprites and scenes from a directory
 
 The menu (`m`, Enter or Esc) lists scene, style, time of day, info line, the scene's action, the rare event, the other rare event, resume
@@ -201,7 +203,8 @@ Scene changes by hand are instant.
 
 Ambient sound is synthesized at run time (no recordings) and on by default: `--mute` starts without it, and the `a`
 key or the menu's *Sound* entry switch it between *off*, *stereo* and *immersive* (the default; the `a` key goes round the three). Without a sound device the app simply stays silent.
-Every scene has its own soundscape, and the sound follows what happens on screen:
+Every scene has its own soundscape, and the sound follows what happens on screen (to hear single sounds on their own,
+see [Tuning the sound design](#tuning-the-sound-design)):
 
 | Scene | What you hear |
 |---|---|
@@ -234,6 +237,33 @@ names the layout of the immersive sound for a test (`2.0` starts the sound as st
 - The layout follows a change of output while the app runs (headphones plugged in, another output chosen) where the
   sound system reports it. The layouts were tested with measurements, not with a surround system; how it sounds in a room is
   yet to be heard.
+
+### Tuning the sound design
+
+For work on the sounds themselves, `--list-sounds` prints every synthesized sound, the sound beds included, as
+`scene.sound` with how it is made (a bed from all round, a placed object, diffuse noise towards a place, or object and
+diffuse parts mixed). `--sound` plays any selection of one scene once, through the same output as the app, and exits:
+
+    diorascii --sound mountains.eagle
+    diorascii --sound mountains.wind,mountains.stream,mountains.eagle --audio-layout 2.0
+    diorascii --sound city.siren --at -1,0.5 --seconds 5
+    diorascii --sound forest.wind,forest.rain --storm --fade-in
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--seconds S` | how long to play; about a quarter of a second of fade-out follows | 2 to 10 s, the longest the selection needs |
+| `--level X` | strength of the level-driven sounds (creatures, vehicles, catastrophes) and of the rain, above 0 up to 1 | 1 |
+| `--at X,Y` | place of the sounds that follow the world: x -1.5 to 1.5 (-1 and 1 are the screen edges), y 0 (ground) to 1 | 0,0.5 |
+| `--night`, `--storm` | play at night; in rain, snowstorm or sandstorm. Sounds that need either get it anyway | day, calm |
+| `--fade-in` | let the sounds swell in as they do in the app | off: they are there at once |
+| `--seed N` | another variant of pitch, length and timing | 1 |
+| `--audio-layout L` | as above; `2.0` is the app's stereo mode | auto |
+
+A sound that normally comes at random times (the eagle, a car horn, a roar, ...) starts at once and happens once;
+bubbles keep rising. With `--fade-in`, the whale, the bellow, the roars and the distant thunder start only when their
+level has built up, as in the app. Sounds of two scenes cannot be played together, nor sounds that exclude each other
+(the eagle is silent in a snowstorm). Played on their own, loud sounds pass the mix's soft limiter without the rest of
+the scene, so they differ slightly from how they sound in the app.
 
 ### Rare events
 
@@ -564,9 +594,9 @@ version replace an older one). The Linux `.deb`, `.rpm` and `.tar.gz` are built 
 
 ## Layout
 
-    src/core   headless simulation, frame buffer, menu (no I/O, deterministic per seed)
+    src/core   headless simulation, frame buffer, menu, sound synth and catalogue (no I/O, deterministic per seed)
     src/term   VT/ANSI encoder and the terminal backends (posix, windows)
-    src/audio  ambient sound playback (the synthesis itself is in src/core/ambience)
+    src/audio  ambient sound playback (the synthesis itself is in src/core/ambience, the list of sounds in src/core/sounds.h)
     src/app    interactive session logic (shared by frontends), command line + terminal main loop
     assets/    sprites and scenes, embedded at build time (cmake/embed.cmake)
     pages/     landing page deployed to GitHub Pages
@@ -586,7 +616,7 @@ Six scenes (aquarium, forest, desert, mountains, city, moon) with original sprit
 rain, sandstorms and tornadoes, snowstorms, meteor strikes with craters, avalanches, herds, hunting
 lions and bears, a day and night cycle with sleeping animals, scheduled events, rare catastrophes
 (kraken, thunderstorm, sandworm, avalanche, alien), synthesized ambient sound, three render styles
-and an ASCII menu work.
+and an ASCII menu work. For sound design, every synthesized sound can be listed and played on its own.
 A first tvOS app (see Build) shows the same scenes on the Apple TV; it is built from the same repository but not part of the release archives.
 
 ## License

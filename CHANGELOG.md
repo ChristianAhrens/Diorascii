@@ -12,8 +12,11 @@ the GitHub release (see "Releasing" in the README).
 ### Added
 
 ### Changed
+- `--size WxH` accepts only two positive whole numbers with nothing around them (for example `78x20`); a malformed size such as `78x`, `0x20` or `78x20abc` is now an error instead of being partly read.
 
 ### Fixed
+- The Windows build compiles without warnings again.
+- Reading the local time for the real-time mode is now thread safe.
 
 ## [1.4.0] 2026-11-17
 ### Added

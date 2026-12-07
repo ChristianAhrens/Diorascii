@@ -7,11 +7,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "app/cliparse.h"
+#include "app/localclock.h"
 #include "app/session.h"
 #include "core/ambience.h"
 #include "core/seqlock.h"
@@ -684,6 +688,53 @@ TEST(time_of_day_advances_wraps_and_reports_the_clock) {
   CHECK(world.clockText() == "00:00");
   world.setHour(25.5);  // wraps instead of overflowing
   CHECK(world.clockText() == "01:30");
+}
+
+TEST(clock_hour_of_a_calendar_time_counts_minutes_and_seconds_as_a_fraction) {
+  std::tm t{};
+  CHECK(clockHourOf(t) == 0.0);  // midnight
+  t.tm_hour = 14;
+  t.tm_min = 30;
+  CHECK(std::fabs(clockHourOf(t) - 14.5) < 1e-12);
+  t.tm_hour = 23;
+  t.tm_min = 59;
+  t.tm_sec = 59;
+  CHECK(clockHourOf(t) < 24.0 && clockHourOf(t) > 23.99);
+}
+
+TEST(the_host_clock_hour_is_within_one_day_and_safe_from_several_threads) {
+  const double h = localClockHour();
+  CHECK(h >= 0.0 && h < 24.0);
+  std::atomic<int> outOfRange{0};
+  std::vector<std::thread> threads;
+  for (int n = 0; n < 4; ++n) {
+    threads.emplace_back([&outOfRange] {
+      for (int i = 0; i < 1000; ++i) {
+        const double x = localClockHour();
+        if (!(x >= 0.0 && x < 24.0)) ++outOfRange;
+      }
+    });
+  }
+  for (auto& th : threads) th.join();
+  CHECK(outOfRange == 0);
+}
+
+// ------------------------------------------------------------ command line ---
+
+TEST(size_option_parses_width_x_height) {
+  int w = 1, h = 1;
+  CHECK(parseSize("100x30", w, h) && w == 100 && h == 30);
+  CHECK(parseSize("1x1", w, h) && w == 1 && h == 1);
+}
+
+TEST(size_option_rejects_malformed_values_and_keeps_the_old_size) {
+  int w = 60, h = 15;
+  for (const char* bad : {"", "x", "60", "60x", "x15", "abc", "60x15junk", " 60x15", "60 x15", "60X15",
+                          "+60x15", "-60x15", "60x-15", "0x15", "60x0", "60x15x2", "99999999999x15"}) {
+    CHECK(!parseSize(bad, w, h));
+  }
+  CHECK(!parseSize(nullptr, w, h));
+  CHECK(w == 60 && h == 15);
 }
 
 TEST(light_follows_the_sun) {
@@ -6908,14 +6959,13 @@ int main(int argc, char** argv) {
     return 0;
   }
   if (argc > 2 && std::strcmp(argv[1], "--dump-golden") == 0) {
-    std::FILE* f = std::fopen(argv[2], "wb");
+    std::ofstream f(argv[2], std::ios::binary);
     if (!f) return 1;
     for (int n = 0; n < kGoldenCases; ++n) {
       const std::vector<float> s = goldenRender(n);
-      std::fwrite(s.data(), sizeof(float), s.size(), f);
+      f.write(reinterpret_cast<const char*>(s.data()), static_cast<std::streamsize>(s.size() * sizeof(float)));
     }
-    std::fclose(f);
-    return 0;
+    return f ? 0 : 1;
   }
 
   for (auto& [name, fn] : registry()) {

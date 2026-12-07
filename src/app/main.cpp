@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 
+#include "app/cliparse.h"
 #include "app/localclock.h"
 #include "app/session.h"
 #include "audio/audio.h"
@@ -116,7 +117,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--realtime") o.realtime = true;
     else if (a == "--user") o.user = true;
     else if (a == "--hour") { const char* v = next(); if (!v) return false; o.hour = std::atof(v); }
-    else if (a == "--size") { const char* v = next(); if (!v || std::sscanf(v, "%dx%d", &o.dumpWidth, &o.dumpHeight) != 2) return false; }
+    else if (a == "--size") { const char* v = next(); if (!parseSize(v, o.dumpWidth, o.dumpHeight)) return false; }
     else if (a == "--style") {
       const char* v = next();
       if (!v) return false;

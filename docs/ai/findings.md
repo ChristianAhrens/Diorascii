@@ -143,6 +143,9 @@ unknown). Pick one holder line and use it in LICENSE, CPack and the About/credit
 ## F-15 Engineering hygiene gaps (L)
 No sanitizer/UBSan preset or job, no clang-tidy (considered from the Python port's CI, never
 adopted), no code-coverage or Doxygen-warning gate. CI covers build + tests + a dependency print.
+Warnings are not errors (no `-Werror` / `/WX`), so CI stays green with warnings: on 2026-12-07 the MSVC
+build had five (C4456 in `ambience.cpp`, C4996 for `localtime`, `sscanf`, `fopen`), now fixed. Making
+warnings errors in CI is the owner's decision.
 
 ## F-16 Documentation drift (L)
 The sprite/scene reference lives only in the root README (about 430 lines) and is hand-maintained
@@ -207,7 +210,9 @@ the conventions. **Options:** one shared header with an atomic mirror of `Ambien
 backends, or a compile-time check on the field count.
 
 ## F-20 Real-time mode (L)
-`dio::localClockHour()` uses `std::localtime` (not thread safe; called from the main thread only). Not
+**Thread safety resolved 2026-12-07:** `dio::localClockHour()` now converts with `localtime_s` (Windows) or
+`localtime_r` (elsewhere) into its own `std::tm` instead of `std::localtime` (which was not thread safe and
+raised MSVC warning C4996). The `localtime_r` branch was **not compiled** here (Windows only). Not
 verified: other time zones, daylight-saving changes, the tvOS build calling `setClockHour`, a host clock
 set wrongly. The mode ignores `dayLength` and the scene's `start-hour`. No seasonal sunrise or sunset
 (owner: not for now).

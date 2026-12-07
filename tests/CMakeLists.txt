@@ -18,6 +18,11 @@ set_tests_properties(diorascii_rejects_an_unknown_audio_layout PROPERTIES WILL_F
 add_test(NAME diorascii_rejects_an_audio_layout_without_a_value COMMAND diorascii --audio-layout)
 set_tests_properties(diorascii_rejects_an_audio_layout_without_a_value PROPERTIES WILL_FAIL TRUE)
 
+# The dump size option: WxH is accepted, a malformed size is an error.
+add_test(NAME diorascii_accepts_a_dump_size COMMAND diorascii --size 60x15 --dump 1 --scene forest)
+add_test(NAME diorascii_rejects_a_malformed_dump_size COMMAND diorascii --size 60x --dump 1 --scene forest)
+set_tests_properties(diorascii_rejects_a_malformed_dump_size PROPERTIES WILL_FAIL TRUE)
+
 # Not a test: CPU cost of the ambient synth per scene and layout (run by scripts/bench-audio.sh).
 add_executable(diorascii_bench_audio bench_audio.cpp)
 target_link_libraries(diorascii_bench_audio PRIVATE diorascii_core)

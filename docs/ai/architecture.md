@@ -15,7 +15,7 @@ src/term   VT/ANSI encoder (vt.cpp) + Terminal (terminal_posix.cpp | terminal_wi
 src/audio  device wrapper: AVSampleBufferAudioRenderer on macOS, tvOS and iOS (tagged PCM, the system places the channels and spatializes), miniaudio on Windows and Linux (own thread); parameters via a seqlock; opens the device with the negotiated speaker layout
 src/app    Session (scene, menu, style, time of day, host clock hour as reported by the frontend, pause, toasts,
            info line, sound request; no I/O) + localclock.h (the host's local hour; the only clock access,
-           used by the frontends; thread safe) + cliparse.h (parsers for option values, e.g. --size; no I/O)
+           used by the frontends; thread safe) + cliparse.h (parsers for option values: --size, --at; no I/O)
            + main.cpp: CLI and the terminal main loop around a Session
 ```
 

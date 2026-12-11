@@ -739,6 +739,19 @@ TEST(size_option_rejects_malformed_values_and_keeps_the_old_size) {
   CHECK(w == 60 && h == 15);
 }
 
+TEST(place_option_parses_x_comma_y_and_rejects_anything_else) {
+  float x = 9, y = 9;
+  CHECK(parsePoint("-0.5,0.8", x, y) && x == -0.5f && y == 0.8f);
+  CHECK(parsePoint("1.5,0", x, y) && x == 1.5f && y == 0.0f);
+  x = 7;
+  y = 7;
+  for (const char* bad : {"", ",", "1", "1,", ",1", "1,2,3", "a,b", "1,2x", "1;2", "0,0,0"}) {
+    CHECK(!parsePoint(bad, x, y));
+  }
+  CHECK(!parsePoint(nullptr, x, y));
+  CHECK(x == 7 && y == 7);  // a failed parse leaves the point as it was
+}
+
 TEST(light_follows_the_sun) {
   AssetPack pack = cyclePack();
   World world(pack, pack.scene("t"), 40, 20, 1);

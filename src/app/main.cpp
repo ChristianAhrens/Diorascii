@@ -167,8 +167,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--level") { const char* v = next(); double n = 0; if (!v || !parseNumber(v, n)) return false; o.audition.level = static_cast<float>(n); o.auditionOption = a; }
     else if (a == "--at") {
       const char* v = next();
-      int used = 0;
-      if (!v || std::sscanf(v, "%f,%f%n", &o.audition.x, &o.audition.y, &used) != 2 || v[used] != '\0') return false;
+      if (!parsePoint(v, o.audition.x, o.audition.y)) return false;
       o.auditionOption = a;
     }
     else if (a == "--night") { o.audition.night = true; o.auditionOption = a; }

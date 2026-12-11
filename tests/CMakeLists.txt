@@ -18,6 +18,11 @@ set_tests_properties(diorascii_rejects_an_unknown_audio_layout PROPERTIES WILL_F
 add_test(NAME diorascii_rejects_an_audio_layout_without_a_value COMMAND diorascii --audio-layout)
 set_tests_properties(diorascii_rejects_an_audio_layout_without_a_value PROPERTIES WILL_FAIL TRUE)
 
+# The dump size option: WxH is accepted, a malformed size is an error.
+add_test(NAME diorascii_accepts_a_dump_size COMMAND diorascii --size 60x15 --dump 1 --scene forest)
+add_test(NAME diorascii_rejects_a_malformed_dump_size COMMAND diorascii --size 60x --dump 1 --scene forest)
+set_tests_properties(diorascii_rejects_a_malformed_dump_size PROPERTIES WILL_FAIL TRUE)
+
 # Sound-design options: the list, and requests that are refused before any sound device is opened.
 add_test(NAME diorascii_lists_the_sounds COMMAND diorascii --list-sounds)
 set_tests_properties(diorascii_lists_the_sounds PROPERTIES PASS_REGULAR_EXPRESSION "mountains\\.eagle +object +eagle cry")

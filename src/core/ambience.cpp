@@ -1516,14 +1516,14 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     stepPlaces();
     float menaceOut[kMaxChannels];
     menaceSample(p, menaceOut);
-    for (int i = 0; i < 4; ++i) {  // a sharp crack that dies away at once, over a short thump, from where the shot was fired
-      const Shot& s = shotVoices_[i];
+    for (int shot = 0; shot < 4; ++shot) {  // a sharp crack that dies away at once, over a short thump, from where the shot was fired
+      const Shot& s = shotVoices_[shot];
       const double tau = t_ - s.start;
-      if (tau > 0.4) place_[kShot0 + i].on = false;
+      if (tau > 0.4) place_[kShot0 + shot].on = false;
       if (tau < 0 || tau > 0.4) continue;
       const float crack = noise(rng_) * static_cast<float>(std::exp(-tau / 0.012)) * 0.34f;
       const float thump = static_cast<float>(std::sin(kTwoPi * 150.0 * tau) * std::exp(-tau / 0.05)) * 0.22f;
-      if (place_[kShot0 + i].on) place_[kShot0 + i].v.add(gate(SoundId::DesertShot) * (crack + thump) * 0.7f * stereoRef_, room_, layout_.channels());
+      if (place_[kShot0 + shot].on) place_[kShot0 + shot].v.add(gate(SoundId::DesertShot) * (crack + thump) * 0.7f * stereoRef_, room_, layout_.channels());
     }
     flushRoom(menaceBus_, 1.0f);
     float aq[kMaxChannels], desert[kMaxChannels], moon[kMaxChannels], mountains[kMaxChannels], city[kMaxChannels];
@@ -1558,13 +1558,13 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
         if (place_[kThunder].on) place_[kThunder].v.add(gate(SoundId::ForestStrike) * snapBand_[0] * snapEnv * stereoRef_, room_, nch);
       }
       const bool singing = room3d && night_ > 1e-3f;
-      for (int i = 0; i < 3; ++i) {
-        Place& pl = place_[kCricket0 + i];
+      for (int cricket = 0; cricket < 3; ++cricket) {
+        Place& pl = place_[kCricket0 + cricket];
         if (pl.on != singing) {
           pl.on = singing;
           if (singing) pl.v.setTarget(layout_, forLayout(pl.src), true);
         }
-        if (singing) pl.v.add(gate(SoundId::ForestCrickets) * night_ * 0.035f * crickets[i] * stereoRef_, room_, nch);
+        if (singing) pl.v.add(gate(SoundId::ForestCrickets) * night_ * 0.035f * crickets[cricket] * stereoRef_, room_, nch);
       }
       flushRoom(voiceOut_, mix_[static_cast<int>(AmbientKind::Forest)]);
     }

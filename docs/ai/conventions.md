@@ -78,6 +78,9 @@ levels were only measured. Accumulated preferences from the forest iterations:
   (which speakers get the energy), not timbre. Bed sounds get one independent noise chain per full-range speaker (see the plan, section 3.6; applied since
   2026-11-14, see `architecture.md`): a new continuous sound runs `for ch < chains_` with `chainRng(ch)`, skips chains that are not `live`, and is classed as bed; a discrete event or tone
   is a voice and plays on chains 0 and 1 until it is placed. Never draw a chain-0/1 noise from anywhere but `rng_`, and never from `rng_` for chain 2 and up.
+- Every audible term of the mix belongs to a sound of `core/sounds.h` and is multiplied by its `gate(id)`, as the leftmost factor, so that the output stays bit
+  for bit the same. A new sound needs an id, the gate, its audition setup and, if it runs on a random timer, a trigger: follow the checklist in
+  [sound-audition.md](sound-audition.md#adding-or-splitting-a-sound).
 - Noise level is sample-rate independent (`noiseScale_`); quote levels at 48 kHz.
 - Thunder/flash counters must not trigger on world rebuild or when sound is switched on mid-storm
   (the first counter value is the baseline).

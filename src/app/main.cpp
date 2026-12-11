@@ -9,13 +9,16 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
+#include <thread>
 
 #include "app/cliparse.h"
 #include "app/localclock.h"
 #include "app/session.h"
 #include "audio/audio.h"
 #include "core/assets.h"
+#include "core/audition.h"
 #include "core/utf8.h"
 #include "core/world.h"
 #include "term/terminal.h"
@@ -63,6 +66,14 @@ struct Options {
   LayoutChoice audioLayout;
   /// Print scenes or sprites and exit (--list-scenes, --gallery).
   bool listScenes = false, gallery = false;
+  /// Print the synthesized sounds and exit (--list-sounds).
+  bool listSounds = false;
+  /// Play these sounds once and exit (--sound); empty: not asked for.
+  std::string sound;
+  /// What --sound plays them with (--seconds, --level, --at, --night, --storm, --fade-in).
+  AuditionRequest audition;
+  /// The first of those options that was given, which makes no sense without --sound.
+  std::string auditionOption;
   /// Render style (--style).
   Style style = Style::Full;
   /// True if --style was given, which then wins over the style picked from the terminal.
@@ -98,7 +109,23 @@ void usage() {
       "  --gallery        print every sprite (for art review) and exit\n"
       "  --version, --help\n"
       "\n"
+      "sound design (plays through the same output as the app, then exits):\n"
+      "  --list-sounds    print every synthesized sound and exit\n"
+      "  --sound LIST     play these sounds of one scene once, separated by commas; --audio-layout and --seed apply\n"
+      "  --seconds S      how long (default: what the sounds need)\n"
+      "  --level X        strength of the level-driven sounds and of the rain, above 0 up to 1 (default 1)\n"
+      "  --at X,Y         place of the sounds that follow the world: x -1.5 to 1.5, y 0 to 1 (default 0,0.5)\n"
+      "  --night, --storm play at night, or in rain, snow or sand\n"
+      "  --fade-in        let the sounds swell in as in the app (default: there at once)\n"
+      "\n"
       "keys: m/enter/esc menu | left/right scene | c style | t time of day | f action (feed, rain, meteor...) | x rare event (X: the second one) | a sound | i info | p pause | r restart | q quit");
+}
+
+/// Reads a whole string as a number. Returns false if it is not one.
+bool parseNumber(const char* s, double& out) {
+  char* end = nullptr;
+  out = std::strtod(s, &end);
+  return end != s && *end == '\0';
 }
 
 /// Parses the command line. Returns false on an unknown or malformed option.
@@ -134,6 +161,19 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--audio") o.audio = true;
     else if (a == "--mute") o.mute = true;
     else if (a == "--audio-layout") { const char* v = next(); if (!v || !LayoutChoice::parse(v, o.audioLayout)) return false; }
+    else if (a == "--list-sounds") o.listSounds = true;
+    else if (a == "--sound") { const char* v = next(); if (!v) return false; o.sound = v; }
+    else if (a == "--seconds") { const char* v = next(); double n = 0; if (!v || !parseNumber(v, n) || !(n > 0)) return false; o.audition.seconds = n; o.auditionOption = a; }
+    else if (a == "--level") { const char* v = next(); double n = 0; if (!v || !parseNumber(v, n)) return false; o.audition.level = static_cast<float>(n); o.auditionOption = a; }
+    else if (a == "--at") {
+      const char* v = next();
+      int used = 0;
+      if (!v || std::sscanf(v, "%f,%f%n", &o.audition.x, &o.audition.y, &used) != 2 || v[used] != '\0') return false;
+      o.auditionOption = a;
+    }
+    else if (a == "--night") { o.audition.night = true; o.auditionOption = a; }
+    else if (a == "--storm") { o.audition.storm = true; o.auditionOption = a; }
+    else if (a == "--fade-in") { o.audition.fadeIn = true; o.auditionOption = a; }
     else if (a == "--list-scenes") o.listScenes = true;
     else if (a == "--gallery") o.gallery = true;
     else if (a == "--version") { std::puts("diorascii " DIORASCII_VERSION); std::exit(0); }
@@ -159,14 +199,67 @@ void printGallery(const AssetPack& pack) {
   }
 }
 
+/// Prints every synthesized sound: its name, how it is made and what it is.
+void printSounds() {
+  static const char* const kKinds[] = {"bed", "object", "diffuse", "mixed"};
+  for (const SoundInfo& s : kSoundInfos) {
+    std::printf("%-28.*s %-8s %.*s\n", static_cast<int>(s.name.size()), s.name.data(), kKinds[static_cast<int>(s.kind)],
+                static_cast<int>(s.what.size()), s.what.data());
+  }
+}
+
+/// Plays the sounds of --sound once on the default device, through the same output as the app, and
+/// returns the exit code: 0 played, 1 no sound device, 2 a request that cannot be played.
+int playSounds(const Options& opt) {
+  AuditionRequest request = opt.audition;
+  std::string error;
+  std::optional<Audition> audition;
+  if (parseSoundList(opt.sound, request.sounds, error)) audition = Audition::make(request, error);
+  if (!audition) {
+    std::fprintf(stderr, "%s%s\n", error.c_str(), request.sounds.empty() ? " (try --list-sounds)" : "");
+    return 2;
+  }
+  const uint64_t seed = opt.seedSet ? opt.seed : 1;  // the same variant every time unless asked otherwise
+  AudioOutput audio;
+  audio.setPrepare([&](Ambience& synth) {
+    synth = Ambience(synth.sampleRate(), seed, synth.layout());
+    audition->prepare(synth);
+  });
+  audio.setParams(audition->params());
+  if (!audio.start(opt.audioLayout)) {
+    std::fprintf(stderr, "no audio device\n");
+    return 1;
+  }
+  std::printf("playing %s for %g s, seed %llu, %s on %d channels%s\n", opt.sound.c_str(), audition->seconds(),
+              static_cast<unsigned long long>(seed), audio.layout().name(), audio.deviceChannels(),
+              audio.spatialized() ? " (spatialized)" : audio.downmixed() ? " (mixed down)" : "");
+  for (SoundId id : request.sounds) {
+    if (id == SoundId::AquariumGlints && audio.layout().channels() <= 2) std::puts("note: aquarium.glints exists only in a surround layout");
+  }
+  std::fflush(stdout);
+  std::this_thread::sleep_for(std::chrono::duration<double>(audition->seconds()));
+  AmbientParams quiet = audition->params();
+  quiet.volume = 0;  // fade out instead of cutting off
+  audio.setParams(quiet);
+  std::this_thread::sleep_for(std::chrono::seconds(1));  // what is queued and the device's own delay play out
+  audio.stop();
+  return 0;
+}
+
 }  // namespace
 
 /// Program entry: loads assets, picks a scene and runs the interactive loop,
-/// or renders headless output for --dump, --gallery and --list-scenes.
+/// renders headless output for --dump, --gallery, --list-scenes and --list-sounds, or plays --sound once.
 int main(int argc, char** argv) {
   Options opt;
   if (!parseArgs(argc, argv, opt)) {
     usage();
+    return 2;
+  }
+  if (opt.listSounds) { printSounds(); return 0; }
+  if (!opt.sound.empty()) return playSounds(opt);
+  if (!opt.auditionOption.empty()) {
+    std::fprintf(stderr, "%s works only with --sound\n", opt.auditionOption.c_str());
     return 2;
   }
   if (!opt.seedSet) {

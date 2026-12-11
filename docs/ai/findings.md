@@ -319,3 +319,14 @@ the README and the source, not tried on each platform. (6) The "pictures" are pl
 of the menu, the info line, the styles or the Linux console; the owner may replace them. (7) Until a release with the
 new asset names is tagged, the manual's Linux links for 1.3.0 point at `...-Linux-x64.*` files that only exist from the
 next release. (8) The README Usage section and the manual overlap on purpose; they can drift (adds to F-16).
+
+## F-28 Sound audition: what is unverified (M)
+
+Added 2026-12-07 with `--list-sounds` and `--sound`. Checked on a Mac (Apple silicon) by tests and measured levels: normal
+playback bit for bit unchanged, each sound alone audible, both backends rendering the selection (miniaudio built by hand there),
+a tvOS compile check of the Apple backend. **Not verified:** (1) by ear, whether each sound on its own is what its name says and
+whether grouping and default lengths suit tuning; (2) playback on Linux and Windows; (3) tvOS hardware (the tool is in the
+terminal program only; the changed backend is shared); (4) behaviour when the output device changes during a playback. The
+triggers of `aquarium.bubbles` and `mountains.avalanche-crack` have no test of their own. The new tests roughly doubled the
+test time (release about 15 s to 30 s, debug about 130 s).
+

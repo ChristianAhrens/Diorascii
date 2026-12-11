@@ -25,6 +25,7 @@ add_library(diorascii_core STATIC
   core/city.cpp
   core/disasters.cpp
   core/ambience.cpp
+  core/audition.cpp
   core/layout.cpp
   core/negotiate.cpp
   core/spatializer.cpp

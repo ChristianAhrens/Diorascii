@@ -152,6 +152,7 @@ checked by measuring what plays on every channel.
 | `--seed N` | the same landscape and the same course of events every time |
 | `--assets DIR` | add or replace sprites and scenes from a directory (see the README's *Extending* sections) |
 | `--version`, `--help` | print the version, or the list of options |
+| `--list-sounds`, `--sound LIST` | for sound design: print every synthesized sound, or play the named ones once and exit (`--help` lists the options that go with it; details in the README) |
 
 Examples:
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <utility>
 
 #define MA_NO_DECODING
 #define MA_NO_ENCODING
@@ -37,6 +38,7 @@ struct AudioOutput::Impl {
   AmbientParams current;
   /// One-off sounds from the main loop to the audio thread.
   EventRing<SoundEvent, 64> events;
+  std::function<void(Ambience&)> prepare;  ///< see AudioOutput::setPrepare (may be empty)
   LayoutChoice choice;                  ///< what the device was last started with
   Layout layout;                        ///< what the synth renders to
   int deviceChannels = 2;               ///< channels the device buffer has
@@ -204,6 +206,7 @@ bool AudioOutput::start(const LayoutChoice& choice) {
       impl.deviceChannels = static_cast<int>(impl.device.playback.channels);
       impl.downmixed = n.downmixed;
       impl.ambience.setLayout(impl.layout);  // (the device is not started yet: nothing renders)
+      if (impl.prepare) impl.prepare(impl.ambience);
       ok = ma_device_start(&impl.device) == MA_SUCCESS;
       if (!ok) ma_device_uninit(&impl.device);
     }
@@ -237,6 +240,8 @@ int AudioOutput::deviceChannels() const { return impl_->deviceChannels; }
 
 bool AudioOutput::downmixed() const { return impl_->downmixed; }
 bool AudioOutput::spatialized() const { return false; }  // no route here has a system spatializer that the library knows of
+
+void AudioOutput::setPrepare(std::function<void(Ambience&)> prepare) { impl_->prepare = std::move(prepare); }
 
 void AudioOutput::setParams(const AmbientParams& p) { impl_->shared.store(p); }
 

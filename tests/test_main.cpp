@@ -10,6 +10,7 @@
 #include <ctime>
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "app/localclock.h"
 #include "app/session.h"
 #include "core/ambience.h"
+#include "core/audition.h"
 #include "core/seqlock.h"
 #include "core/assets.h"
 #include "core/layout.h"
@@ -4987,6 +4989,286 @@ TEST(leaving_and_re_entering_the_forest_sounds_as_it_did_when_its_chain_always_r
       if (std::fabs(got - want) > 1e-6f + kGoldenTolerance * want) std::printf("  ch %d second %d: got %.6g, golden %.6g\n", ch, w, got, want);
       CHECK(std::fabs(got - want) <= 1e-6f + kGoldenTolerance * want);
     }
+}
+
+// ------------------------------------------------------------ sound catalogue ---
+
+namespace {
+/// Plays `scene` with everything that can sound in it, by day and calm (`variant` 0) or at night in a
+/// storm (`variant` 1), in 7.1.4 (the glints exist only in a room) with events and counters every
+/// second, until `heard` returns true for a block or `seconds` are over. Returns what `heard` returned.
+template <typename Heard>
+bool playEverything(Ambience& a, AmbientKind scene, int variant, int seconds, Heard heard) {
+  AmbientParams p;
+  p.kind = scene;
+  p.night = variant ? 1.0f : 0.0f;
+  p.rain = variant ? 1.0f : 0.0f;
+  p.storm = p.whale = p.tornado = p.avalanche = p.worm = p.siren = p.wail = p.train = p.plane = 1.0f;
+  p.fire = p.flames = p.winged = p.menace = p.trainBrake = p.trainHiss = 1.0f;
+  const int frames = 2400;  // 0.1 s at 24 kHz
+  std::vector<float> buf(static_cast<size_t>(a.layout().channels()) * frames);
+  for (int block = 0; block < seconds * 10; ++block) {
+    if (block % 10 == 4) { ++p.flashes; ++p.nibbles; ++p.impacts; ++p.crushes; ++p.squeals; ++p.shots; }
+    a.render(p, buf.data(), frames);
+    if (heard(buf)) return true;
+  }
+  return false;
+}
+
+/// True if any sample is not zero.
+bool audible(const std::vector<float>& s) {
+  return std::any_of(s.begin(), s.end(), [](float v) { return std::fabs(v) > 1e-7f; });
+}
+}  // namespace
+
+TEST(every_sound_has_a_unique_name_that_starts_with_its_scene) {
+  const char* scenes[kAmbientKinds] = {"", "forest.", "aquarium.", "desert.", "moon.", "mountains.", "city."};
+  for (int i = 0; i < kSoundCount; ++i) {
+    const SoundInfo& s = kSoundInfos[i];
+    CHECK(static_cast<int>(s.id) == i);
+    CHECK(s.scene != AmbientKind::Silent);
+    CHECK(s.name.rfind(scenes[static_cast<int>(s.scene)], 0) == 0);
+    CHECK(findSound(s.name) == &s);  // (so no name is used twice)
+  }
+  CHECK(findSound("forest.kazoo") == nullptr);
+}
+
+TEST(with_every_sound_off_every_scene_is_exactly_silent) {
+  // A term of the mix that has no gate would be heard here.
+  for (int k = 1; k < kAmbientKinds; ++k)
+    for (int variant = 0; variant < 2; ++variant) {
+      Ambience a(24000, 5, Layout::named(LayoutId::S7_1_4));
+      a.setAllSoundsOn(false);
+      const bool leaked = playEverything(a, static_cast<AmbientKind>(k), variant, 40, [](const std::vector<float>& s) {
+        return std::any_of(s.begin(), s.end(), [](float v) { return v != 0.0f; });
+      });
+      if (leaked) std::printf("  scene %d variant %d is not silent\n", k, variant);
+      CHECK(!leaked);
+    }
+}
+
+TEST(every_sound_can_be_heard_on_its_own) {
+  for (const SoundInfo& info : kSoundInfos) {
+    bool heard = false;
+    for (int variant = 0; variant < 2 && !heard; ++variant) {
+      Ambience a(24000, 5, Layout::named(LayoutId::S7_1_4));
+      a.setAllSoundsOn(false);
+      a.setSoundOn(info.id, true);
+      CHECK(a.soundOn(info.id));
+      heard = playEverything(a, info.scene, variant, 60, audible);
+    }
+    if (!heard) std::printf("  %.*s is never heard\n", static_cast<int>(info.name.size()), info.name.data());
+    CHECK(heard);
+  }
+}
+
+TEST(silencing_a_sound_and_letting_it_be_heard_again_changes_nothing) {
+  auto render = [](bool toggled) {
+    Ambience a(24000, 5);
+    if (toggled) {
+      a.setAllSoundsOn(false);
+      a.setAllSoundsOn(true);
+    }
+    std::vector<float> out;
+    playEverything(a, AmbientKind::City, 1, 3, [&](const std::vector<float>& s) {
+      out.insert(out.end(), s.begin(), s.end());
+      return false;
+    });
+    return out;
+  };
+  CHECK(render(true) == render(false));
+}
+
+// ----------------------------------------------------------------- audition ---
+
+namespace {
+/// A request for the sounds named in `list`, with a warm-up short enough for tests.
+AuditionRequest auditionOf(const char* list) {
+  AuditionRequest r;
+  std::string error;
+  CHECK(parseSoundList(list, r.sounds, error));
+  r.warmUpSeconds = 10;  // (long enough for the winged monster, the slowest level, to pass its threshold)
+  return r;
+}
+
+/// Prepares a synth for `r` and returns the first `seconds` it then plays.
+std::vector<float> auditionRender(const AuditionRequest& r, double seconds, LayoutId layout = LayoutId::Stereo) {
+  std::string error;
+  const std::optional<Audition> a = Audition::make(r, error);
+  CHECK(a.has_value());
+  if (!a) return {};
+  Ambience synth(16000, 5, Layout::named(layout));
+  a->prepare(synth);
+  std::vector<float> out(static_cast<size_t>(seconds * 16000) * static_cast<size_t>(synth.layout().channels()));
+  synth.render(a->params(), out.data(), static_cast<int>(seconds * 16000));
+  return out;
+}
+
+/// The RMS of all samples.
+double rmsOf(const std::vector<float>& s) {
+  double sum = 0;
+  for (float v : s) sum += static_cast<double>(v) * v;
+  return s.empty() ? 0.0 : std::sqrt(sum / static_cast<double>(s.size()));
+}
+}  // namespace
+
+TEST(a_sound_list_is_split_at_commas_and_unknown_names_are_refused) {
+  std::vector<SoundId> ids;
+  std::string error;
+  CHECK(parseSoundList("mountains.wind,mountains.eagle", ids, error));
+  CHECK((ids == std::vector<SoundId>{SoundId::MountainsWind, SoundId::MountainsEagle}));
+  for (const char* bad : {"", "mountains.wind,", "mountains.kazoo", "mountains.wind, mountains.eagle"}) {
+    error.clear();
+    CHECK(!parseSoundList(bad, ids, error));
+    CHECK(!error.empty() && ids.empty());
+  }
+}
+
+TEST(an_audition_refuses_what_cannot_be_played_together) {
+  auto refused = [](const AuditionRequest& r) {
+    std::string error;
+    const bool no = !Audition::make(r, error).has_value();
+    return no && !error.empty();
+  };
+  CHECK(refused(AuditionRequest{}));
+  CHECK(refused(auditionOf("mountains.eagle,aquarium.whale")));
+  CHECK(refused(auditionOf("mountains.eagle,mountains.whistle")));
+  AuditionRequest r = auditionOf("mountains.eagle");
+  r.night = true;
+  CHECK(refused(r));
+  r.night = false;
+  r.storm = true;
+  CHECK(refused(r));
+  for (int bad = 0; bad < 5; ++bad) {
+    AuditionRequest q = auditionOf("city.siren");
+    if (bad == 0) q.level = 0;
+    if (bad == 1) q.level = std::nanf("");
+    if (bad == 2) q.x = 1.6f;
+    if (bad == 3) q.y = -0.1f;
+    if (bad == 4) q.seconds = -1;
+    CHECK(refused(q));
+  }
+}
+
+TEST(an_audition_takes_the_conditions_and_the_length_that_its_sounds_need) {
+  std::string error;
+  const auto crickets = Audition::make(auditionOf("forest.crickets"), error);
+  CHECK(crickets && crickets->params().night == 1.0f && crickets->params().rain == 0.0f);
+  const auto ice = Audition::make(auditionOf("mountains.ice,mountains.wind"), error);
+  CHECK(ice && ice->params().rain == 1.0f);
+  const auto eagle = Audition::make(auditionOf("mountains.eagle"), error);
+  CHECK(eagle && eagle->seconds() == 3.0);
+  const auto both = Audition::make(auditionOf("mountains.eagle,mountains.stream"), error);
+  CHECK(both && both->seconds() == 10.0);  // the longest of the selection
+  AuditionRequest r = auditionOf("mountains.eagle");
+  r.seconds = 1.5;
+  const auto given = Audition::make(r, error);
+  CHECK(given && given->seconds() == 1.5);
+}
+
+TEST(every_sound_is_heard_within_a_second_of_an_audition) {
+  // The sounds that wait for a random timer or a counter are started at once; the others have arrived.
+  for (const SoundInfo& info : kSoundInfos) {
+    const std::string name(info.name);
+    const LayoutId layout = info.id == SoundId::AquariumGlints ? LayoutId::S5_1 : LayoutId::Stereo;
+    const std::vector<float> s = auditionRender(auditionOf(name.c_str()), 1.0, layout);
+    if (!audible(s)) std::printf("  %s is not heard\n", name.c_str());
+    CHECK(audible(s));
+  }
+}
+
+TEST(a_triggered_sound_starts_at_once_and_happens_once_whatever_the_seed) {
+  // These wait for the synth's own random timers: without the trigger they would start when those say, and
+  // some would come again within the time played.
+  const char* names[] = {"mountains.eagle", "mountains.woodpecker", "aquarium.whale", "desert.worm-bellow", "mountains.yeti-roar",
+                         "city.monster-roar", "city.screech", "city.car", "city.horn", "city.train-horn"};
+  for (const char* name : names) {
+    std::string error;
+    const std::optional<Audition> a = Audition::make(auditionOf(name), error);
+    CHECK(a.has_value());
+    for (uint64_t seed = 1; seed <= 4; ++seed) {
+      Ambience synth(16000, seed);
+      a->prepare(synth);
+      std::vector<float> out(2 * 16000 * 20);
+      synth.render(a->params(), out.data(), 16000 * 20);
+      // The loudest sample of each tenth of a second; "sounding" is above a hundredth of the loudest.
+      std::vector<float> peak(200, 0.0f);
+      for (size_t i = 0; i < out.size(); ++i) peak[i / 3200] = std::max(peak[i / 3200], std::fabs(out[i]));
+      const float loud = *std::max_element(peak.begin(), peak.end());
+      const bool starts = loud > 0 && std::any_of(peak.begin(), peak.begin() + 5, [&](float v) { return v > 0.01f * loud; });
+      // Nothing is left after 7 s (the longest, the whale's phrase, takes 5 s).
+      const bool over = std::all_of(peak.begin() + 70, peak.end(), [&](float v) { return v <= 0.01f * loud; });
+      if (!starts || !over) std::printf("  %s seed %d: starts %d, over %d\n", name, static_cast<int>(seed), starts, over);
+      CHECK(starts);
+      CHECK(over);
+    }
+  }
+}
+
+TEST(the_monsters_roar_and_the_screech_are_each_heard_in_one_audition) {
+  for (SoundId alone : {SoundId::CityMonsterRoar, SoundId::CityScreech}) {
+    AuditionRequest r = auditionOf("city.monster-roar,city.screech");
+    std::string error;
+    const std::optional<Audition> a = Audition::make(r, error);
+    CHECK(a && a->seconds() == 9.0);
+    Ambience synth(16000, 5);
+    a->prepare(synth);
+    synth.setSoundOn(alone == SoundId::CityScreech ? SoundId::CityMonsterRoar : SoundId::CityScreech, false);
+    std::vector<float> out(2 * 16000 * 9);
+    synth.render(a->params(), out.data(), 16000 * 9);
+    CHECK(audible(out));
+  }
+}
+
+TEST(a_triggered_far_clap_comes_at_once) {
+  AuditionRequest r = auditionOf("forest.far-thunder");
+  std::string error;
+  const std::optional<Audition> a = Audition::make(r, error);
+  auto render = [&](bool triggered) {
+    Ambience synth(16000, 5);
+    a->prepare(synth);
+    if (!triggered) {  // the same synth state, but the timer left to itself
+      Ambience plain(16000, 5);
+      plain.setAllSoundsOn(false);
+      plain.setSoundOn(SoundId::ForestFarThunder, true);
+      std::vector<float> warm(2 * 16000 * 10);
+      plain.render(a->params(), warm.data(), 16000 * 10);
+      synth = plain;
+    }
+    std::vector<float> out(2 * 16000);
+    synth.render(a->params(), out.data(), 16000);
+    return out;
+  };
+  CHECK(rmsOf(render(true)) > 1.5 * rmsOf(render(false)));
+}
+
+TEST(a_fade_in_audition_swells_in_where_a_warmed_up_one_is_there_at_once) {
+  AuditionRequest r = auditionOf("city.flames");
+  const double there = rmsOf(auditionRender(r, 1.0));
+  r.fadeIn = true;
+  const double swelling = rmsOf(auditionRender(r, 1.0));
+  CHECK(swelling < 0.25 * there);
+}
+
+TEST(an_audition_places_the_sounds_that_follow_the_world) {
+  auto balance = [](float x) {
+    AuditionRequest r = auditionOf("city.siren");
+    r.x = x;
+    const std::vector<float> s = auditionRender(r, 1.0);
+    double left = 0, right = 0;
+    for (size_t i = 0; i + 1 < s.size(); i += 2) {
+      left += std::fabs(s[i]);
+      right += std::fabs(s[i + 1]);
+    }
+    return right / (left + right);
+  };
+  CHECK(balance(-1.0f) < 0.3);
+  CHECK(balance(1.0f) > 0.7);
+}
+
+TEST(an_audition_sounds_the_same_every_time) {
+  const AuditionRequest r = auditionOf("mountains.wind,mountains.eagle");
+  CHECK(auditionRender(r, 1.0) == auditionRender(r, 1.0));
 }
 
 // ------------------------------------------------- ambience in other layouts ---

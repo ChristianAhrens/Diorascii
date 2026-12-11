@@ -40,10 +40,12 @@ is in [docs/ai/](docs/ai/README.md). For how the Apple sound path (immersive mul
     scripts/release-notes.sh Unreleased # preview the next GitHub release text
     scripts/bench-audio.sh              # CPU cost of the ambient synth per scene and speaker layout
     build/<preset>/src/diorascii --audio-layout 7.1.4   # speaker layout of the sound (auto by default)
+    build/<preset>/src/diorascii --list-sounds          # every synthesized sound
+    build/<preset>/src/diorascii --sound city.siren     # play chosen sounds once (this makes noise)
 
 ## Where things are
 
-    src/core    simulation, frame buffer, menu, ambient-sound synth, speaker layouts and panning, lock-free thread hand-over, stage positions of sounds, placed sounds (headless, deterministic per seed)
+    src/core    simulation, frame buffer, menu, ambient-sound synth, its sound catalogue and audition setup, speaker layouts and panning, lock-free thread hand-over, stage positions of sounds, placed sounds (headless, deterministic per seed)
     src/term    VT/ANSI encoder + posix/windows terminal backends
     src/audio   playback wrapper: AVSampleBufferAudioRenderer on macOS, tvOS and iOS (hands the system tagged multichannel PCM; it places the channels and spatializes on AirPods), miniaudio on Windows and Linux; both use the layout the negotiation in src/core/negotiate.* chose
     src/app     Session (shared interactive state, no I/O) + command line and terminal loop

@@ -13,6 +13,7 @@ the GitHub release (see "Releasing" in the README).
 - Added tools for sound design: `--list-sounds` prints every synthesized sound, and `--sound` plays any selection of one scene once through the app's stereo or immersive output, with options for length, level, place, night, storm and fade-in
 
 ### Changed
+- The sandworm swallows a tornado that meets it instead of being thrown up by it, and grows by a quarter of its size for each one (up to 1.75 times); new sprite headers `swallows`, `swallow-growth` and `max-growth`
 
 ### Fixed
 

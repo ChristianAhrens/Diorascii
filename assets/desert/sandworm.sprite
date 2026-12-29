@@ -12,6 +12,9 @@ strike-mode: devour
 strike-reach: 14
 mouth-row: 7
 behaviors: catastrophe
+swallows: tornado
+swallow-growth: 0.25
+max-growth: 1.75
 --- art
                                                        -----
                                                      --     --

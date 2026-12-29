@@ -81,12 +81,15 @@ void blit(Frame& out, const Entity& e, Style style, const Light& l, int maxRow, 
     const Rgb c = maskColor(m, e);
     return e.glow ? c : shade(c, l);
   };
+  const int sh = e.sprite->height(), sw = e.sprite->width();
   for (int r = 0; r < e.height(); ++r) {
     for (int c = 0; c < e.width(); ++c) {
       const int px = ox + c, py = oy + r;
       if (!out.inBounds(px, py) || py >= maxRow) continue;
       if (hideBelow && py >= (*hideBelow)[static_cast<size_t>(px)]) continue;  // behind the mountain
-      const char32_t ch = f.art[r][c], m = f.mask[r][c];
+      // A grown entity shows its art enlarged: every cell is taken from the one of the sprite it lies over.
+      const int sr = e.growth == 1.0 ? r : std::min(sh - 1, r * sh / e.height()), sc = e.growth == 1.0 ? c : std::min(sw - 1, c * sw / e.width());
+      const char32_t ch = f.art[sr][sc], m = f.mask[sr][sc];
       Cell& cell = out.at(px, py);
       if (ch == U' ') {
         if (m == U' ') continue;
@@ -350,15 +353,27 @@ void chase(Entity& e, World& w, double dt) {
 
 /// A tornado: crosses the scene weaving a little, whirls sand up from its foot and throws every
 /// animal it meets into the air. Scenery that does not move and sleeping animals are left alone.
+/// A creature that swallows tornadoes (the sandworm) is not thrown: it swallows the funnel instead,
+/// which is gone, and grows by it.
 void twister(Entity& e, World& w, double dt) {
   e.x += (e.vx + 1.8 * std::sin(e.age * 1.3 + e.phase)) * dt;
   if ((e.vx > 0 && e.x > w.width()) || (e.vx < 0 && e.x + e.width() < 0)) e.dead = true;
   for (auto& other : w.entities()) {
     Entity& o = *other;
     if (&o == &e || o.dead || o.flung || !o.grounded || o.vx == 0 || o.tag == "tornado") continue;
-    if (w.isAsleep(o)) continue;
+    const bool eater = !o.swallows.empty() && o.swallows == e.tag;
+    if (!eater && w.isAsleep(o)) continue;
     const double overlap = std::min(o.x + o.width(), e.x + e.width() - 1.0) - std::max(o.x, e.x + 1.0);
     if (overlap <= 0 || o.y + o.height() <= e.y) continue;  // not in the funnel's path
+    if (eater) {  // swallowed whole: the funnel is gone in a burst of sand and the eater is bigger for it
+      o.grow(o.swallowGrowth);
+      w.noteSwallowed();
+      for (int i = 0; i < 8; ++i) {
+        w.spawnEffect("sandspray", e.x + w.rng().range(0, e.width()), e.y + e.height() - 1, o.z - 1, w.rng().range(-6, 6), -w.rng().range(2, 8));
+      }
+      e.dead = true;
+      return;
+    }
     // Up and away: the rise is a random height up to most of the sky, the sideways kick spins it out.
     const double rise = w.rng().range(5.0, std::max(6.0, std::min(16.0, w.height() * 0.6)));
     o.flungVx = o.vx;
@@ -520,6 +535,9 @@ void applyProps(Entity& e, const Props& p, Rng& rng) {
   e.lashColor = p.color("lash-color", e.lashColor);
   e.lashShot = p.str("lash-shot", "no") == "yes";
   e.wipes = p.str("wipes", "life");
+  e.swallows = p.str("swallows");
+  e.swallowGrowth = std::max(p.num("swallow-growth", 0.25), 0.0);
+  e.maxGrowth = std::max(p.num("max-growth", 2.0), 1.0);
   const std::string mode = p.str("strike-mode", "centre");
   e.strikeMode = mode == "sweep" ? Entity::StrikeMode::Sweep : mode == "devour" ? Entity::StrikeMode::Devour : Entity::StrikeMode::Centre;
   e.strikeEffect = p.str("strike-effect", "flash");

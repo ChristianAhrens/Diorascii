@@ -1379,6 +1379,63 @@ TEST(a_tornado_throws_animals_into_the_air_and_they_land_dazed_and_walk_on) {
   CHECK(hit->x != landed);                  // and then it walks on
 }
 
+TEST(a_sandworm_swallows_a_tornado_instead_of_being_thrown_and_grows_by_it) {
+  AssetPack pack = miniPack(
+      "medium: no\nsky-fraction: 1\nground-rows: 6\nweather-duration: 4\naction: weather grain funnel\n"
+      "--- population\nworm count 1\n",
+      {"name: grain\nwind: yes\ntag: grain\nbehaviors: fly\n--- art\n.\n",
+       "name: funnel\nhabitat: ground\ntag: tornado\nspeed: 4..4\nbehaviors: twister\n--- art\nVVV\nVVV\n VV\n",
+       "name: sandspray\ntag: spray\nbehaviors: ballistic\n--- art\n'\n",
+       "name: worm\nhabitat: ground\ntag: gloom\nspeed: 4..4\nbehaviors: walk\nswallows: tornado\nswallow-growth: 0.5\nmax-growth: 1.75\n"
+       "mouth-row: 1\n--- art\nWWWW\nWWWW\n"});
+  uint64_t seed = 0;
+  for (uint64_t s = 1; s <= 200 && seed == 0; ++s) {
+    World probe(pack, pack.scene("t"), 100, 30, s);
+    probe.interact();
+    if (probe.countTag("tornado") == 1) seed = s;
+  }
+  CHECK(seed != 0);
+  if (seed == 0) return;
+  World world(pack, pack.scene("t"), 100, 30, seed);
+  world.interact();
+  Entity *funnel = nullptr, *worm = nullptr;
+  for (auto& e : world.entities()) {
+    if (e->tag == "tornado") funnel = e.get();
+    else if (e->tag == "gloom") worm = e.get();
+  }
+  CHECK(funnel && worm);
+  if (!funnel || !worm) return;
+  funnel->vx = 0;  // hold both still so the test is exact
+  worm->vx = 4;
+  worm->mirrored = false;
+  worm->x = 40;
+  funnel->x = 42;
+  const int w0 = worm->width(), h0 = worm->height();
+  const double feet = worm->y + worm->height(), front = worm->x + worm->width();
+  CHECK(w0 == 4 && h0 == 2 && worm->growth == 1.0);
+
+  world.step(0.05);
+  CHECK(!worm->flung);                      // not thrown
+  funnel = nullptr;                         // (it is removed from the world now)
+  CHECK(world.countTag("tornado") == 0);    // swallowed
+  CHECK(world.swallowedCount() == 1);
+  CHECK(worm->growth == 1.5);               // 0.5 bigger
+  CHECK(worm->width() == 6 && worm->height() == 3);
+  CHECK(std::fabs(worm->y + worm->height() - feet) < 1e-9);       // the feet stay on the ground
+  CHECK(std::fabs(worm->x + worm->width() - front) < 0.25);       // and the front where it was (give or take the step it walked)
+  CHECK(worm->mouthRow == 2);               // the mouth moves up with the head
+
+  CHECK(worm->grow(0.5));                   // it stops at the largest size
+  CHECK(worm->growth == 1.75);
+  CHECK(!worm->grow(0.5));
+  CHECK(worm->width() == 7 && worm->height() == 4);
+
+  // The enlarged worm is drawn enlarged, from the same art.
+  Frame frame(100, 30);
+  world.render(frame, Style::Full);
+  CHECK(frame.at(static_cast<int>(std::floor(worm->x)) + 6, static_cast<int>(std::floor(worm->y)) + 2).ch == U'W');  // the last column of the third row (the fourth is under the spray)
+}
+
 TEST(the_desert_has_herds_a_lion_that_hunts_and_a_storm_on_f) {
   AssetPack pack = AssetPack::embedded();
   auto desert = pack.scene("desert");

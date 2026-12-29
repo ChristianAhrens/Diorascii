@@ -84,7 +84,7 @@ chase twister emit_dust catastrophe ledge soar avalanche blaze drive engine leak
 Catastrophe sprites (behavior `catastrophe`) choose how they strike with sprite headers (README has
 the reference): `strike-mode` `centre` (all victims at once at `strike-at`: thunderstorm), `sweep`
 (each victim as the attacker's middle passes it: the moon alien) or `devour` (each victim in its way
-as its front reaches it: the sandworm). With `strike-reach` a devouring attacker first lashes a
+as its front reaches it: the sandworm; `swallows: tornado` makes the `twister` behavior hand the funnel to it: the funnel is gone, `Entity::grow` makes it bigger with feet and front fixed, and `Entity::width/height` and `blit` follow `growth`). With `strike-reach` a devouring attacker first lashes a
 tongue or tentacle at a victim (`World::lash`, `Tongue`, `renderTongues`; entities carry a unique
 `id` so a tongue finds its victim again): `strike-aim: ahead` (walking things ahead of its front,
 the worm's tongue) or `around` (anything alive around it, from along its underside: the kraken),

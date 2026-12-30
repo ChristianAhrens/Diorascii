@@ -2,6 +2,7 @@
 /// @brief Plays the synthesized ambience on the default sound device.
 
 #pragma once
+#include <functional>
 #include <memory>
 
 #include "core/ambience.h"
@@ -26,6 +27,10 @@ class AudioOutput {
   /// Not assignable: the object owns the device.
   AudioOutput& operator=(const AudioOutput&) = delete;
 
+  /// Sets what every following start() does with the synth once it has its layout and before it renders
+  /// anything, on the caller's thread (sound-design tooling sets up an Audition with it). Call setParams()
+  /// before start() too, so that the first block is rendered with them. Must not be called while running.
+  void setPrepare(std::function<void(Ambience&)> prepare);
   /// Opens and starts the device with the layout `choice` asks for. Returns false if there is no
   /// device (headless machine, SSH session, no permission), in which case the app simply stays
   /// silent. Must not be called while the device is running; the synth's layout is set while it is stopped.

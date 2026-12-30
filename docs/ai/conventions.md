@@ -8,6 +8,12 @@
   Fedora build), so every file includes the standard headers it uses directly.
 - Deterministic core: randomness only through `Rng` seeded by the world; no wall clock, no
   threads, no I/O in `src/core`.
+- **One random draw per statement, or in an explicit order.** The arguments of a call and the operands of `*` or `+` are evaluated in no fixed order (clang left to right, GCC and MSVC
+  often right to left), so `f(rng.range(a, b), rng.range(c, d))` or `rng.range(a, b) * (rng.chance(p) ? 1 : -1)` gives a different sound on each compiler. Draw into named locals, in the
+  order wanted. (The sound's golden tables are exact to a few percent on every platform only if the draws agree; a Linux CI failure of the scene-change golden came from this.) The
+  world's particle effects (`spawnEffect(..., rng_.range(), ..., rng_.range())` in `world.cpp`, `city.cpp` and `disasters.cpp`) had the pattern too, so a seed gave a different picture on
+  each compiler; they were fixed the same way (the dumps of 144 runs are bit for bit the same as before on macOS). Fine: a ternary (one branch runs), a braced initializer list (its order
+  is fixed), `&&` and `,` operators, and separate statements.
 - Prefer data over code: new creatures and scenes are `.sprite`/`.scene` files; add a C++
   behavior only when no existing one fits, and register it in the table in `world.cpp`.
 - Platform code is isolated per file (`terminal_posix.cpp`, `terminal_win.cpp`); shared logic is pure
@@ -64,11 +70,74 @@ levels were only measured. Accumulated preferences from the forest iterations:
 
 - Calm wind: soft, low-passed, slow irregular swells, quiet. Not surf-like, not "microphone in
   wind", no band-pass whistle, nothing in the 400 Hz-2.6 kHz range with fast flicker (it crackles).
+  2026-12-23 (owner, after `--sound`): still too present, like a light sea breeze; wanted "a very soft, muffled, humming hiss".
+  Now the calm case alone (scaled by `1 - rain_`) has a lower cutoff (-45 %), -35 % level and a faint 95 Hz resonance (the hum).
 - Storm wind: deeper and about three times stronger with rain; the owner called the rain+wind
-  case "perfect" - do not change it when tuning the calm case.
+  case "perfect" (before 2026-12-23) - the storm wind is unchanged by the 2026-12-23 softening; the rain it sits in is not (next entry).
+- Rain (2026-12-23, owner): "way too bright and loud". Now a 1.2 kHz low-passed body, a patter of single drops (the noise cubed, low-passed at 900 Hz)
+  and a trace of hiss; centroid 8.8 kHz to 0.7 kHz, about 8 dB quieter in RMS (measured only). This changes the storm's rain on purpose.
 - Thunder: starts as the cloud approaches (rumble and distant claps), strikes sound immediately
-  (30-100 ms after the flash), rumble less low-pass and about 9 s long. **The lightning crack is
-  unfinished** (the owner will resume it); knobs are in `src/core/ambience.cpp`.
+  (30-100 ms after the flash). 2026-12-23 (owner): the crack sounded like "8-bit sampled electrical crackling" and the rumble's first
+  part was disconnected from it. Now the crack is bright noise (500 Hz to 3.5 kHz) with a 0.3 ms attack, 12 ms decay and four random
+  sub-bursts (the tearing of the air; times from `fxRng_`), the rumble follows after 80 ms (was 320) through a "crackle" (noise 400 Hz to 4 kHz in
+  five decaying bursts over about a second), and far claps get the crackle at 35 % with a softer, darker crack. Measured: strike centroid
+  4.4 kHz, first 400 ms of the rumble 1.2 kHz centroid (was 92 Hz). Lightning in nature is a very distinct crack, not a click train: keep it noise, not resonators.
+- Aquarium (2026-12-23, owner, after `--sound`): "mostly silent, only bubbling". The wind-like water bed is gone; bubbles and nibbles were fine and are unchanged; glints
+  are the bed in all layouts. Whale: "like a castle ghost" (it was a nearly pure low sine); now a humpback-style phrase, built from what the literature gives (units with
+  harmonics, subharmonics and a moving formant, mostly 100-4000 Hz; phrases of seconds). Kraken: a lion's growl, far lower (lion roars: F0 about 36-81 Hz, harshness from
+  subharmonics and chaotic pulses; the formants here are my own guess, none are published for lions). Bite: "like fangs snapping", not a rubber duck. Submarine: the
+  distinct sound is the low propeller thrum (blade-rate lines plus cavitation), the accompanying sounds are sonar pings, hull creaks, pumps and clanks, not bubbles (the shaft and
+  ping numbers are my own design choices). Do not make any of these bright: the whole sea is under water and the owner called the earlier ones too high-pitched.
+- Second round (2026-12-23, owner): the strike sounded "like a stick falling" (a short, band-limited noise burst is a knock): it is now broadband (350 Hz to
+  11 kHz, centroid 7 kHz) over a low body, a 30 ms first crack and eight ripping sub-bursts over half a second (decay 340 ms). The whale was "a bad synthesized, cut-off
+  trumpet" (a steady bright harmonic stack with a hard edge): now darker (900 Hz low-pass, harmonics fall as k^-1.6, formant 220-420 Hz), breathier, with a slow
+  wobble in the pitch and a squared-sine swell at both ends. In `sub-machinery` the creak was a gliding sine ("the old whale") and the clank had sine partials ("a
+  bell"): the creak is now stick-slip clicks ringing a low resonance (noise, no tone) and the clank a dull noise thunk with a low body. Rule: nothing in the submarine
+  or the kraken may be a plain sine glide or a ring of sine partials; they sound like a whale and a bell.
+- Third round (2026-12-24, owner, with reference recordings; the files are not in the repository, measurements only): the strike "still like a stick breaking", the whale "a muffled
+  horn". Measured from the owner's recordings: **strike** = a tick, a crackle building over about 150 ms, a plateau of pink noise (equal power per octave from 250 Hz to 8 kHz)
+  for about 0.6 s at -11 dB RMS, then a decay of about 9 dB a second over 3 s while the high end goes first (centroid 2 kHz to 400 Hz). **Whale** = a nearly pure tone
+  (harmonics 35-45 dB down, no vibrato), 215 Hz gliding to 150 Hz, or 160 to 135 to 165 Hz, a unit of about 3 s with a 1.5 s swell and a faster fade, units 3 s apart, and a faint
+  reverberant tail. **Gulp** = a 1 ms broadband click, then four nearly pure glugs at 250-400 Hz whose pitch sinks (760 Hz to 250 Hz over 150 ms; 360 to 130; a faint one; one that climbs
+  260 to 375), the first swelling over 70 ms. The earlier rounds' "researched" bright harmonic whale was wrong for this ear: trust the owner's recordings over the literature, and
+  measure a recording the same way as the synth (`analyze` harness idea: octave bands, pitch track, level timeline) before guessing. Not reproduced: the whale's reverberant tail.
+- Fourth round (2026-12-24, owner): "far-thunder and strike-rumble must be adapted to the new, good strike". The strike is a roar (ramp, plateau, long decay with the highs
+  going first); so now a far clap is the same roar from afar (0.4 s build, 1 s hold, 7 dB a second decay, dark: two stages at 1.3 kHz, `farLow_`) and a strike's rumble sits 7 dB under
+  the roar, follows it closely (swells at 0.08, +0.4-0.9 and +1.1-2.0 s, fade 0.9 per second) and takes over as the highs fade. Measured: strike with its rumble holds -9 dB per
+  half second for a second and then sinks about 8 dB a second, like the recording. The strike itself is unchanged.
+- Desert wind and sand (2026-12-24, owner, with a recording of sand and wind; the file is not in the repository): measured, the wind is a thin howl, noise through a narrow
+  resonance that drifts between 420 and 580 Hz with the gusts (partials 30-50 dB down, so close to a pure whistle, on a quiet floor of about -33 dB RMS and gusts to -20), and the sand
+  a bright hiss (most energy at 4-16 kHz) that is always there, faintly, and swells for several seconds at a time to the howl's level. Now: a state-variable resonance (Q about 7)
+  at 420-570 Hz (higher in a sandstorm) over a soft 220 Hz body (the bass channel has it), and a sand hiss with a faint permanent trace (0.1 times the gust). The calm wind is 5 dB louder
+  (-32 dB RMS), the storm wind about 1 dB louder. The forest keeps its "no band-pass whistle" rule: that was for the forest.
+- Sandworm (2026-12-24, owner, with the soundtrack of a video of Shai-Hulud sounds from Dune; the file is not in the repository, and the sounds in it are the film's):
+  measured over 62 s: a loud, continuous sub-bass drone, nearly all its energy below 125 Hz, with tonal lines that wander (22, 25, 40-44, 77-88 Hz; one at 42-44 Hz holds for tens of
+  seconds), harmonics 5-15 dB down to about 180 Hz, a rough tremble of 17-34 Hz (depth 0.3-0.4) and slow swells of 0.4-4 Hz, and now and then a passage that moves up to 100-180 Hz.
+  No separate bellows or chewing in it. Now: the growl has a drone (`wormPhase_`: 22-50 Hz, five harmonics, a 14-28 Hz tremble) over the old noise; the bellow reaches 86 Hz,
+  has a fourth harmonic, a tremble that varies between 18 and 34 Hz and a 600 Hz low-pass (was 420). The chewing is unchanged (nothing in the recording to follow).
+- Worm chewing (2026-12-26, owner, with a recording of a monster biting; the file is not in the repository): measured over 6 s: wet chomps of 250-350 ms, each swelling over about
+  100 ms and fading over about 100 ms into squelchy tails, 0.3-1 s apart, the big ones with two or three crunches inside; energy at 250 Hz to 1 kHz (centroid 700-1100 Hz), -11 dB at 1-2 kHz,
+  -21 dB at 2-4 kHz and next to nothing above 4 kHz; very gritty, with fast flutter in the envelope. Now: four to six chomps 0.2-0.4 s apart that ease off, each a 70 ms swell and a
+  60 ms-constant fade (`grit`: two sines at 61 and 37 Hz), noise through three low-pass stages at 800 Hz (a single stage at 3 kHz stays far too bright: one pole is only 14 dB
+  down at Nyquist). The chew's sub-125 Hz part is 8 dB stronger than in the recording.
+- Levels and a second round on the sounds (2026-12-30, owner): rain 3 dB, desert wind 4 dB, desert sand 12 dB, mountains wind 3 dB and mountains ice 8 dB quieter (relative levels of sounds
+  that share a scene are worth listening to side by side: sand and ice are bright, so equal RMS sounds louder). Far thunder uses the strike's crack (the same pink noise, tick and build-up, but
+  darker, shorter and softer: `farPink_`) and its rumble is 8 dB lower; the rifle shot is the strike's tick and a 16 ms burst of the same bright pink noise and nothing else. City: the lizard's
+  roar is the worm's drone (34-86 Hz, falling in the tail) over throat noise, and it dies away over 1.5 s; the screech is a frequency-modulated, jittering, hissing cry that climbs to about
+  2.3 kHz and drops away in 1 s (it was a sung glide that sounded like a moan); the flames are the rush chopped by an uneven ripping (about 160 Hz) with a bright plasma hiss and zaps.
+  Measured only.
+- Forest wind (2026-12-30, owner: "still a bit too loud"): its level followed the gusts squared (a swing of 4: 0.3 to 1.2), so the gusts' peaks stuck out; now 0.45 to 0.85 (a swing of 1.9) and
+  lower: the calm wind 3 dB quieter, the storm's wind 2.3 dB (its peaks 5.6 dB).
+- Yeti shout and snowstorm (2026-12-30, owner: "more like a shout than a moan", then "too high, weird for a creature like that"; "snow storm a bit less loud", then "the wind and ice are too loud,
+  mainly because the loudness modulation that makes the gusts audible produces too strong peaks"): the yeti's cry is short (0.7-1.1 s, was 1.3-2 s), struck at once, starts at 125 Hz and falls to
+  62 Hz (first tried at 260 Hz: a man's shout), the twelve lowest harmonics are weighted by two deep vowel formants (450 and 800 Hz), with pitch jitter and a little breath; centroid 470 Hz.
+  The mountains' gusts now move the wind's level over a range of 1.6 (0.55 to 0.9, was 3.3: 0.35 to 1.15) and its cutoff over 380-600 Hz (was 300-660 Hz), the ice's hiss by 1.7 (was 3) and
+  both are lower: the storm's wind peaks 2.5 dB lower (RMS 2 dB), the calm wind 3 dB, the ice 6 dB. A level that follows the gusts needs its swing to stay small, or its peaks are what is heard.
+- Yeti and monster roars (2026-12-29, owner: "adapt them to the worm recording"): the same character as the worm's bellow: a deep rough tone with stronger harmonics (a fourth
+  was added; the third is 0.8 instead of 0.5), a slow pitch wander of 4 % and the uneven tremble of 18-34 times a second (`menaceTrem_`), level 0.13 instead of 0.14. Pitch ranges are
+  as before (yeti 96-146 Hz, lizard 58-108 Hz). The winged monster's screech is unchanged. Measured only.
+- Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
+  with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds
   (sounded like a cellphone); an eagle cry every 15-35 s and a woodpecker every 15-35 s, by day,
   silenced in a snowstorm; avalanche = roar plus crackle at the break and thumps/clicks while it
@@ -78,6 +147,9 @@ levels were only measured. Accumulated preferences from the forest iterations:
   (which speakers get the energy), not timbre. Bed sounds get one independent noise chain per full-range speaker (see the plan, section 3.6; applied since
   2026-11-14, see `architecture.md`): a new continuous sound runs `for ch < chains_` with `chainRng(ch)`, skips chains that are not `live`, and is classed as bed; a discrete event or tone
   is a voice and plays on chains 0 and 1 until it is placed. Never draw a chain-0/1 noise from anywhere but `rng_`, and never from `rng_` for chain 2 and up.
+- Every audible term of the mix belongs to a sound of `core/sounds.h` and is multiplied by its `gate(id)`, as the leftmost factor, so that the output stays bit
+  for bit the same. A new sound needs an id, the gate, its audition setup and, if it runs on a random timer, a trigger: follow the checklist in
+  [sound-audition.md](sound-audition.md#adding-or-splitting-a-sound).
 - Noise level is sample-rate independent (`noiseScale_`); quote levels at 48 kHz.
 - Thunder/flash counters must not trigger on world rebuild or when sound is switched on mid-storm
   (the first counter value is the baseline).

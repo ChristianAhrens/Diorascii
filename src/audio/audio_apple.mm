@@ -29,6 +29,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace dio {
@@ -154,6 +155,7 @@ struct AudioOutput::Impl {
   AmbientParams current;
   /// One-off sounds from the main loop to the synth's thread.
   EventRing<SoundEvent, 64> events;
+  std::function<void(Ambience&)> prepare;  ///< see AudioOutput::setPrepare (may be empty)
   LayoutChoice choice;                    ///< what the output was last started with
   Layout layout;                          ///< what the synth renders to
   int deviceChannels = 2;                 ///< channels of the route
@@ -236,6 +238,7 @@ bool tryRenderer(AudioOutput::Impl& impl, const Layout& layout, LayoutId id) {
   impl.format = format;
   impl.layout = layout;
   impl.ambience.setLayout(layout);  // (nothing renders yet)
+  if (impl.prepare) impl.prepare(impl.ambience);
   impl.position = 0;
   impl.renderer = [[AVSampleBufferAudioRenderer alloc] init];
   impl.synchronizer = [[AVSampleBufferRenderSynchronizer alloc] init];
@@ -387,6 +390,8 @@ int AudioOutput::deviceChannels() const { return impl_->deviceChannels; }
 bool AudioOutput::downmixed() const { return impl_->downmixed; }
 
 bool AudioOutput::spatialized() const { return impl_->spatialized; }
+
+void AudioOutput::setPrepare(std::function<void(Ambience&)> prepare) { impl_->prepare = std::move(prepare); }
 
 void AudioOutput::setParams(const AmbientParams& p) { impl_->shared.store(p); }
 

@@ -98,6 +98,8 @@ macOS asks for confirmation (right-click, Open).
     diorascii --realtime            # let the time of day follow this computer's clock
     diorascii --user                # start in the user mode instead of the cycle mode (see "Cycle mode")
     diorascii --gallery             # print every sprite (art review)
+    diorascii --list-sounds         # print every synthesized sound (see "Tuning the sound design")
+    diorascii --sound mountains.eagle  # play chosen sounds once and exit
     diorascii --assets ./my-art     # add or override sprites and scenes from a directory
 
 The menu (`m`, Enter or Esc) lists scene, style, time of day, info line, the scene's action, the rare event, the other rare event, resume
@@ -201,15 +203,16 @@ Scene changes by hand are instant.
 
 Ambient sound is synthesized at run time (no recordings) and on by default: `--mute` starts without it, and the `a`
 key or the menu's *Sound* entry switch it between *off*, *stereo* and *immersive* (the default; the `a` key goes round the three). Without a sound device the app simply stays silent.
-Every scene has its own soundscape, and the sound follows what happens on screen:
+Every scene has its own soundscape, and the sound follows what happens on screen (to hear single sounds on their own,
+see [Tuning the sound design](#tuning-the-sound-design)):
 
 | Scene | What you hear |
 |---|---|
 | Forest | soft wind in the trees that swells with slow gusts, deeper in a storm; crickets at night; rain. A thundercloud on its way brings distant rumbling and far-off claps; a lightning strike cracks at the moment of the screen flash, then the thunder rolls in. In a flood there is the deep, rushing roar of the water |
-| Aquarium | a deep underwater hum, bubbles rising now and then, a small blip for every flake of food a fish eats, the song of a passing whale the growl of the kraken as it nears, and a muffled double gulp for every animal its tentacles swallow. In the poisoned sea there is the hiss of gas and the glugging of bubbles |
-| Desert | a dry, steady wind, a few crickets at night; in a sandstorm the wind howls with the hiss of blown sand, and a tornado crossing the scene adds a deep, turning roar. The sandworm shakes the ground as it nears, bellows with a very deep, trumpeting roar while it crosses, and each animal it swallows is chewed with a series of low, grumbling crunches. The poachers' helicopter beats the air with its rotor, and every rifle shot cracks |
-| Mountains | thin alpine wind, a gurgling stream and now and then, by day, the shrill cry of an eagle or a woodpecker drumming on a tree. A snowstorm brings a howling icy wind with a gliding whistle and the hiss of ice crystals, and silences the eagle and the woodpecker; an avalanche creaks, then breaks with a burst of crackling and swells into a deep rumble with the roar of tumbling snow and rock, crackling and thumping as it knocks down trees and boulders on its way, and every animal it buries lets out a short, muffled squeal. The yeti's steps thud through the ground and it roars now and then |
-| City | a steady murmur of traffic that thins out at night, cars passing by with a sinking engine note, a horn (sometimes two honks, sometimes one long blast) from time to time, the quick two-tone siren of the ambulance and the slow, wailing siren of the fire engine (which drives off without it once the fire is out), trains that rumble and beat out the regular "klack-klack, klack-klack" of the wheels over the rail joints (slower as they slow down) and sound their horn as they arrive, then fall silent at the station apart from the squeal of the brakes on the way in and the hiss of the air as they stop, a faint jet when a plane is on its approach, and the roar and crackle of a burning skyscraper. When the monsters fight, their heavy steps shake the ground and the lizard's deep bellow alternates with the winged one's shrill screech (which is gone for good once the winged one has fallen); every stream of fire has its own roaring, crackling whoosh |
+| Aquarium | mostly silent: bubbles rising now and then, glints of tiny bubbles, a small blip for every flake of food a fish eats, the song of a passing whale (long, pure moans that glide), the growl of the kraken as it nears (a rough, pulsing voice like a lion's, only far lower) and a click and glugs for every animal its tentacles catch. In the poisoned sea there is the submarine: the low thrum of its propeller, a muffled hiss of gas, and now and then a sonar ping, a creak of the hull, a clank of a valve and a pump |
+| Desert | a dry, steady wind, a few crickets at night; in a sandstorm the wind howls with the hiss of blown sand, and a tornado crossing the scene adds a deep, turning roar. The sandworm shakes the ground as it nears, bellows with a very deep, trumpeting roar while it crosses, and each animal it swallows is chewed with a series of low, grumbling crunches. The poachers' helicopter beats the air with its rotor, and every rifle shot is the sharp crack of lightning with none of its roar |
+| Mountains | thin alpine wind, a gurgling stream and now and then, by day, the shrill cry of an eagle or a woodpecker drumming on a tree. A snowstorm brings a howling icy wind with a gliding whistle and the hiss of ice crystals, and silences the eagle and the woodpecker; an avalanche creaks, then breaks with a burst of crackling and swells into a deep rumble with the roar of tumbling snow and rock, crackling and thumping as it knocks down trees and boulders on its way, and every animal it buries lets out a short, muffled squeal. The yeti's steps thud through the ground and it lets out a deep, hoarse shout now and then |
+| City | a steady murmur of traffic that thins out at night, cars passing by with a sinking engine note, a horn (sometimes two honks, sometimes one long blast) from time to time, the quick two-tone siren of the ambulance and the slow, wailing siren of the fire engine (which drives off without it once the fire is out), trains that rumble and beat out the regular "klack-klack, klack-klack" of the wheels over the rail joints (slower as they slow down) and sound their horn as they arrive, then fall silent at the station apart from the squeal of the brakes on the way in and the hiss of the air as they stop, a faint jet when a plane is on its approach, and the roar and crackle of a burning skyscraper. When the monsters fight, their heavy steps shake the ground and the lizard's deep, rough bellow, which dies away slowly, alternates with the winged one's shrill, torn scream (which is gone for good once the winged one has fallen); every stream of fire and plasma has its own roaring whoosh that is ripped by small tears and sharp zaps |
 | Moon | no air, so only what could be felt through the ground: a faint, deep drone. A meteor strike thuds up through the ground, with a dull rumble and debris pattering down slowly; the alien's flash comes with an eerie warble. The big meteor is a rumble in the ground that swells as it comes down, ending in the thud of the impact |
 
 ### Speaker layouts
@@ -235,6 +238,33 @@ names the layout of the immersive sound for a test (`2.0` starts the sound as st
   sound system reports it. The layouts were tested with measurements, not with a surround system; how it sounds in a room is
   yet to be heard.
 
+### Tuning the sound design
+
+For work on the sounds themselves, `--list-sounds` prints every synthesized sound, the sound beds included, as
+`scene.sound` with how it is made (a bed from all round, a placed object, diffuse noise towards a place, or object and
+diffuse parts mixed). `--sound` plays any selection of one scene once, through the same output as the app, and exits:
+
+    diorascii --sound mountains.eagle
+    diorascii --sound mountains.wind,mountains.stream,mountains.eagle --audio-layout 2.0
+    diorascii --sound city.siren --at -1,0.5 --seconds 5
+    diorascii --sound forest.wind,forest.rain --storm --fade-in
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--seconds S` | how long to play; about a quarter of a second of fade-out follows | 2 to 10 s, the longest the selection needs |
+| `--level X` | strength of the level-driven sounds (creatures, vehicles, catastrophes) and of the rain, above 0 up to 1 | 1 |
+| `--at X,Y` | place of the sounds that follow the world: x -1.5 to 1.5 (-1 and 1 are the screen edges), y 0 (ground) to 1 | 0,0.5 |
+| `--night`, `--storm` | play at night; in rain, snowstorm or sandstorm. Sounds that need either get it anyway | day, calm |
+| `--fade-in` | let the sounds swell in as they do in the app | off: they are there at once |
+| `--seed N` | another variant of pitch, length and timing | 1 |
+| `--audio-layout L` | as above; `2.0` is the app's stereo mode | auto |
+
+A sound that normally comes at random times (the eagle, a car horn, a roar, ...) starts at once and happens once;
+bubbles keep rising. With `--fade-in`, the whale, the bellow, the roars and the distant thunder start only when their
+level has built up, as in the app. Sounds of two scenes cannot be played together, nor sounds that exclude each other
+(the eagle is silent in a snowstorm). Played on their own, loud sounds pass the mix's soft limiter without the rest of
+the scene, so they differ slightly from how they sound in the app.
+
 ### Rare events
 
 Every scene has a rare catastrophe that turns up every few minutes (the first one after
@@ -253,7 +283,7 @@ a plain `x` picks by the odds like the timer does.
 | Aquarium | Leaking submarine | **second catastrophe**: a grey submarine (a solid hull with a dashed and slashed outline) **drives through the sea at mid depth and leaves a trail of poison behind it**; every puff of the trail spreads while the submarine passes on, until the cloud fills the sea from top to bottom, and **every animal it reaches dies**. The water turns sickly green along the trail; after the submarine has left, the cloud lingers and thins out, and the sea slowly fills with life again |
 | Forest | Thunderstorm | a dark cloud rolls across the sky and it starts to pour; a lightning bolt hits the ground under the cloud, the screen flashes twice, and **every animal dies** |
 | Forest | Flood | **second catastrophe**: the river bursts its banks in a downpour and a **wall of water runs across the land from one side**. Its front is a sparse, tumbling wave of foam that fills in to the solid, muddy flood within a few steps behind it, and everything it reaches (**every tree, bush, flower and animal on the bank**, logs ride on its front) is ripped off. The water stands over the land for a while and recedes, and leaves **mud and bare, devastated ground** that is only replanted slowly over the next minute or so |
-| Desert | Sandworm | a huge banded worm with a toothed maw crawls through the dunes in a cloud of dust and **lashes out a tongue at the animals on the ground ahead of it and swallows each one it reaches** (what flies is spared) |
+| Desert | Sandworm | a huge banded worm with a toothed maw crawls through the dunes in a cloud of dust and **lashes out a tongue at the animals on the ground ahead of it and swallows each one it reaches** (what flies is spared). A tornado that meets it is **swallowed whole, and the worm grows by a quarter of its size** (up to 1.75 times), instead of throwing it up |
 | Desert | Poachers | **second catastrophe**: a helicopter with poachers on board flies after the closest animal, hovers over it and **shoots down everything alive** (what flies as well) one animal after the other, with tracer lines and rifle cracks; it leaves when nothing is left, and the animals come back later |
 | Mountains | Avalanche | the snow on a high flank cracks, then a powder cloud rips down the mountain, through the forest and into the stream, **burying trees, bushes and animals** in its swath |
 | Mountains | Yeti | **second catastrophe**: an abnormally large, white-furred yeti climbs over the highest ridge from the back (it first rises out of the mountain's outline, hidden by it), then comes down the slope into the valley and **hunts down the animals on the ground**: it does not strike from a distance but has to walk right up to each animal, so it crosses the scene again and again; it roars and its steps thud; then it goes back up and over (what flies is out of its reach) |
@@ -350,6 +380,7 @@ Header keys:
 | `life: yes` | a living thing: catastrophes that wipe out life take it |
 | `row: 2` | pinned to this row (a negative number counts from the bottom) |
 | `wipes`, `strike-mode`, `strike-at`, `strike-reach`, `strike-aim`, `strike-lashes`, `lash-color`, `strike-effect` | for catastrophes (behavior `catastrophe`): `life` or a list of sprite names to wipe out; how it strikes (`centre`, the default: everything at once when it is `strike-at` (0 to 1) of the way across the scene, like a storm; `sweep`: each victim as the middle of the attacker passes it; `devour`: each victim in its way as its front reaches it, and with `strike-reach: N` it lashes a tongue or tentacle out at victims up to N cells away, drawn from the row `mouth-row` in `lash-color`; `strike-aim: ahead` (default) reaches walking things ahead of its front, `around` anything alive around it, from along its underside, and `strike-lashes: N` lets N be out at once); and the sprite shown on every victim |
+| `swallows`, `swallow-growth`, `max-growth` | a creature that swallows another whole (the sandworm: `swallows: tornado`): the swallowed thing is gone and the swallower is drawn `swallow-growth` bigger (default 0.25, a share of its drawn size), up to `max-growth` times (default 2) |
 | `lash-shot: yes` | the lashes of a catastrophe are rifle shots (a straight, quick tracer line, counted by the sound) rather than tongues or tentacles; with `strike-aim: around` and `strike-reach` (the poachers' helicopter) |
 | `strike-sprite`, `screen-flash`, `storm-rain` | a bolt that hits the ground under the attacker, seconds of screen flashing (two quick flashes), and seconds of rain it brings (needs a weather action in the scene) |
 | `tag: gloom` | the scene darkens (like heavy weather) while this sprite is around |
@@ -564,9 +595,9 @@ version replace an older one). The Linux `.deb`, `.rpm` and `.tar.gz` are built 
 
 ## Layout
 
-    src/core   headless simulation, frame buffer, menu (no I/O, deterministic per seed)
+    src/core   headless simulation, frame buffer, menu, sound synth and catalogue (no I/O, deterministic per seed)
     src/term   VT/ANSI encoder and the terminal backends (posix, windows)
-    src/audio  ambient sound playback (the synthesis itself is in src/core/ambience)
+    src/audio  ambient sound playback (the synthesis itself is in src/core/ambience, the list of sounds in src/core/sounds.h)
     src/app    interactive session logic (shared by frontends), command line + terminal main loop
     assets/    sprites and scenes, embedded at build time (cmake/embed.cmake)
     pages/     landing page deployed to GitHub Pages
@@ -586,7 +617,7 @@ Six scenes (aquarium, forest, desert, mountains, city, moon) with original sprit
 rain, sandstorms and tornadoes, snowstorms, meteor strikes with craters, avalanches, herds, hunting
 lions and bears, a day and night cycle with sleeping animals, scheduled events, rare catastrophes
 (kraken, thunderstorm, sandworm, avalanche, alien), synthesized ambient sound, three render styles
-and an ASCII menu work.
+and an ASCII menu work. For sound design, every synthesized sound can be listed and played on its own.
 A first tvOS app (see Build) shows the same scenes on the Apple TV; it is built from the same repository but not part of the release archives.
 
 ## License

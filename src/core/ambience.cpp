@@ -49,32 +49,63 @@ void Ambience::clap(double delay, double gain, bool strike) {
   th.start = t_ + delay;
   th.gain = gain;
   th.strike = strike;
-  // The rumble of a strike overhead rolls in after the crack has cleared.
-  const double lag = strike ? 0.32 : 0.0;
+  // The rumble of a strike overhead follows the crack at once, through the crackle that leads into it.
+  const double lag = strike ? 0.08 : 0.0;
   th.swellAt[0] = lag;
-  th.swellAt[1] = lag + rng_.range(0.6, 1.4);
-  th.swellAt[2] = lag + rng_.range(1.6, 2.8);
+  // A strike's rumble keeps close behind its roar; a far clap rolls on for longer.
+  th.swellAt[1] = lag + (strike ? rng_.range(0.4, 0.9) : rng_.range(0.6, 1.4));
+  th.swellAt[2] = lag + (strike ? rng_.range(1.1, 2.0) : rng_.range(1.6, 2.8));
   th.swellGain[0] = 1.0;
   th.swellGain[1] = rng_.range(0.4, 0.8);
   th.swellGain[2] = rng_.range(0.2, 0.5);
+  // A crackle that leads the crack into the rumble and lasts about a second. (Drawn from the effects' dice, so that the
+  // timing of everything else is as it was.)
+  for (int i = 0; i < 5; ++i) {
+    th.tearAt[i] = 0.02 + 0.16 * i + fxRng_.range(0.0, 0.1);
+    th.tearGain[i] = std::pow(0.72, i) * fxRng_.range(0.7, 1.2);
+    th.tearTau[i] = fxRng_.range(0.05, 0.14);
+  }
 }
 
-void Ambience::thunderLevels(float crack[2], float rumble[2], float& snap, bool& strikeLive) const {
-  crack[0] = crack[1] = rumble[0] = rumble[1] = snap = 0;
+void Ambience::thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, float& snapAge, float& farAge, bool& strikeLive) const {
+  crack[0] = crack[1] = tear[0] = tear[1] = rumble[0] = rumble[1] = snap = 0;
+  snapAge = farAge = 99.0f;
   strikeLive = false;
   for (const Thunder& th : thunder_) {
     const double t = t_ - th.start;
     if (th.strike && th.gain > 0 && t >= -1.0 && t <= 9.0) strikeLive = true;
     if (th.gain <= 0 || t < 0 || t > 9) continue;
     const int part = th.strike ? 0 : 1;  // a strike is heard where it struck, a far clap where the storm is
-    crack[part] += static_cast<float>(th.gain * std::exp(-t * 22.0));  // the sharp first crack
-    if (th.strike) {  // two snaps, matching the two quick flashes of the lightning
-      snap += static_cast<float>(th.gain * std::exp(-t * 17.0));
-      if (t > 0.22) snap += static_cast<float>(0.6 * th.gain * std::exp(-(t - 0.22) * 20.0));
+    if (th.strike) {
+      crack[0] += static_cast<float>(th.gain * std::exp(-t * 30.0));  // the first crack is sharp and dies away at once
+    } else {
+      // A far clap is the strike's crack from a distance: the same tick, build-up, plateau and decay, shorter because the
+      // sky swallows the end, and darker and softer (see the render).
+      const double tick = 0.6 * (1 - std::exp(-t / 0.0002)) * std::exp(-t / 0.003);
+      const double ramp = t < 0.03 ? 0.0 : t < 0.16 ? std::pow((t - 0.03) / 0.13, 2.0) : 1.0;
+      const double body = t < 0.5 ? ramp : std::exp(-(t - 0.5) * 1.6);
+      crack[1] += static_cast<float>(th.gain * (tick + body));
+      farAge = std::min(farAge, static_cast<float>(t));
+    }
+    if (th.strike && t < 5.0) {
+      // The snap, shaped after a recording of a close strike: a tick, a crackle that builds over about 150 ms, a loud plateau of broadband
+      // roar for half a second and then a long decay (about 9 dB a second), while the high end fades first (see the render).
+      const double tick = 0.6 * (1 - std::exp(-t / 0.0002)) * std::exp(-t / 0.003);
+      const double ramp = t < 0.03 ? 0.0 : t < 0.16 ? std::pow((t - 0.03) / 0.13, 2.0) : 1.0;
+      const double body = t < 0.7 ? ramp : std::exp(-(t - 0.7) * 1.25);
+      const double second = t > 0.22 ? 0.4 * std::exp(-(t - 0.22) / 0.08) : 0.0;  // the second flash
+      snap += static_cast<float>(th.gain * (tick + body + second));
+      snapAge = std::min(snapAge, static_cast<float>(t));
+    }
+    if (t < 2.5) {
+      for (int i = 0; i < 5; ++i) {
+        const double s = t - th.tearAt[i];
+        if (s > 0) tear[part] += static_cast<float>(th.gain * th.tearGain[i] * (1 - std::exp(-s / 0.002)) * std::exp(-s / th.tearTau[i]));
+      }
     }
     for (int i = 0; i < 3; ++i) {  // rolling swells, each slowly fading
       const double s = t - th.swellAt[i];
-      if (s > 0) rumble[part] += static_cast<float>(th.swellGain[i] * th.gain * (1 - std::exp(-s * 12.0)) * std::exp(-s * 0.7));
+      if (s > 0) rumble[part] += static_cast<float>(th.swellGain[i] * th.gain * (1 - std::exp(-s * (th.strike ? 8.0 : 12.0))) * std::exp(-s * (th.strike ? 0.9 : 0.7)));
     }
   }
 }
@@ -129,6 +160,7 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
     padCos_[c] = std::cos(offset);
     padSin_[c] = std::sin(offset);
   }
+  setAllSoundsOn(true);
   std::fill(feed_, feed_ + kMaxChannels, static_cast<int8_t>(kSilent));
   std::fill(speakerOf_, speakerOf_ + kMaxChannels, -1);
   fxRng_ = Rng(seed ^ 0xA24BAED4963EE407ull);
@@ -150,23 +182,30 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   route();
   std::copy(routeTarget_, routeTarget_ + kMaxChannels, routeGain_);  // the first layout needs no fade-in
   bassK_ = coeff(1.0f / spatial::kLfeCutoffHz / 6.28f);
-  lowHum_ = coeff(1.0f / 110.0f / 6.28f);
-  lowMuffle_ = coeff(1.0f / 650.0f / 6.28f);
   lowDeep_ = coeff(1.0f / 55.0f / 6.28f);
+  lowWhale_ = coeff(1.0f / 900.0f / 6.28f);
+  lowMachinery_ = coeff(1.0f / 1500.0f / 6.28f);
+  lowKraken_ = coeff(1.0f / 900.0f / 6.28f);
+  lowGravel_ = coeff(1.0f / 350.0f / 6.28f);
+  {
+    const float hz[3] = {110.0f, 300.0f, 700.0f};  // the kraken's throat: three resonances
+    for (int i = 0; i < 3; ++i) krakenRes_[i] = 2.0f * std::sin(3.14159265f * hz[i] / static_cast<float>(rate_));
+  }
   lowSandCut_ = coeff(1.0f / 1200.0f / 6.28f);
   lowSandTop_ = coeff(1.0f / 4000.0f / 6.28f);
   lowTornado_ = coeff(1.0f / 170.0f / 6.28f);
   lowMoon_ = coeff(1.0f / 120.0f / 6.28f);
-  lowRoar_ = coeff(1.0f / 420.0f / 6.28f);
-  lowHiss_ = coeff(1.0f / 1100.0f / 6.28f);
-  lowFlood_ = coeff(1.0f / 420.0f / 6.28f);
-  lowFloodTop_ = coeff(1.0f / 2300.0f / 6.28f);
+  lowRoar_ = coeff(1.0f / 600.0f / 6.28f);
+  lowHiss_ = coeff(1.0f / 500.0f / 6.28f);
+  lowFloodMid_ = coeff(1.0f / 480.0f / 6.28f);
   lowChop_ = coeff(1.0f / 650.0f / 6.28f);
   lowThump_ = coeff(1.0f / 190.0f / 6.28f);
   lowFlameTop_ = coeff(1.0f / 2800.0f / 6.28f);
   lowFlameBottom_ = coeff(1.0f / 320.0f / 6.28f);
+  roarGritCoef_ = coeff(1.0f / 260.0f / 6.28f);
+  lowFlameRip_ = coeff(1.0f / 160.0f / 6.28f);
   lowCrunch_ = coeff(1.0f / 480.0f / 6.28f);
-  lowGulp_ = coeff(1.0f / 520.0f / 6.28f);
+  lowCrunchTop_ = coeff(1.0f / 800.0f / 6.28f);
   lowCar_ = coeff(1.0f / 230.0f / 6.28f);
   lowCarMid_ = coeff(1.0f / 1500.0f / 6.28f);
   lowCarTop_ = coeff(1.0f / 450.0f / 6.28f);
@@ -411,18 +450,77 @@ void Ambience::event(const SoundEvent& e) {
   pending_[pendingCount_++] = e;
 }
 
+void Ambience::setAllSoundsOn(bool on) { std::fill(gate_, gate_ + kSoundCount, on ? 1.0f : 0.0f); }
+
+void Ambience::trigger(SoundId id) {
+  const double now = std::max(t_, 1e-9);  // (a timer at exactly 0 means "not planned")
+  once_[static_cast<int>(id)] = true;
+  switch (id) {
+    case SoundId::ForestFarThunder:
+      std::fill(std::begin(thunder_), std::end(thunder_), Thunder{});
+      nextFarClap_ = now;
+      break;
+    case SoundId::AquariumBubbles:
+      std::fill(std::begin(bubbles_), std::end(bubbles_), Bubble{});
+      nextBubble_ = now;
+      break;
+    case SoundId::AquariumWhale:
+      song_ = Song{};
+      nextSong_ = now;
+      break;
+    case SoundId::AquariumKrakenGrowl:
+      growlStart_ = -10;
+      nextGrowl_ = now;
+      break;
+    case SoundId::AquariumSubMachinery:
+      mach_ = Machine{};
+      mach_.next = now;
+      mach_.sequence = 1;  // a ping, a creak and a clank, one after the other
+      break;
+    case SoundId::DesertWormBellow:
+      roarStart_ = -10;
+      nextRoar_ = now;
+      break;
+    case SoundId::MountainsEagle: nextCry_ = now; break;
+    case SoundId::MountainsWoodpecker: nextPeck_ = now; break;
+    case SoundId::MountainsAvalancheCrack: slideBroke_ = false; break;  // the slab breaks loose again
+    case SoundId::MountainsYetiRoar:
+    case SoundId::CityMonsterRoar:
+    case SoundId::CityScreech:
+      // The two voices of the city take turns: set the one before the wanted one.
+      menaceRoarVoice_ = id == SoundId::CityScreech ? 0 : 1;
+      menaceRoarStart_ = -10;
+      nextMenaceRoar_ = now;
+      roarsLeft_ = roarsLeft_ < 0 ? 1 : roarsLeft_ + 1;
+      break;
+    case SoundId::CityCar:
+      std::fill(std::begin(passes_), std::end(passes_), Pass{});
+      std::fill(std::begin(engineLow_), std::end(engineLow_), 0.0f);
+      nextPass_ = now;
+      break;
+    case SoundId::CityHorn:
+      std::fill(std::begin(honks_), std::end(honks_), Honk{});
+      hornLow_ = 0;
+      nextHonk_ = now;
+      break;
+    case SoundId::CityTrainHorn: trainHorned_ = false; break;
+    default: break;
+  }
+}
+
 void Ambience::setLayout(const Layout& layout) {
   layout_ = layout;
   route();
 }
 
-void Ambience::bubble(double delay, float f0, float dur, float amp, const Source* at) {
+void Ambience::bubble(SoundId sound, double delay, float f0, float dur, float amp, const Source* at) {
   Bubble& b = *std::min_element(std::begin(bubbles_), std::end(bubbles_),
                                 [](const Bubble& x, const Bubble& y) { return x.start < y.start; });
   b.start = t_ + delay;
   b.f0 = f0;
   b.dur = dur;
   b.amp = amp;
+  b.sound = sound;
   b.pan = static_cast<float>(rng_.range(0.2, 0.8));
   Place& pl = place_[kBubble0 + static_cast<int>(&b - bubbles_)];  // each blip has a place of its own
   pl.src = at ? *at : panSource(b.pan);
@@ -479,7 +577,11 @@ void Ambience::moonSample(const AmbientParams& p, float out[kMaxChannels]) {
     rumble += static_cast<float>(im.gain * std::exp(-tau * 1.3) * (1.0 - std::exp(-tau * 30.0)));
     if (tau > 0.5) {
       const double density = 60.0 * std::exp(-(tau - 0.5) * 0.8);  // clicks per second
-      if (rng_.uniform() < density * dt) click += static_cast<float>(rng_.range(0.4, 1.0) * (rng_.chance(0.5) ? 1 : -1)) * im.gain;
+      if (rng_.uniform() < density * dt) {
+        // (the strength is drawn before the sign: operands and arguments are evaluated in no fixed order, and the draws must not depend on the compiler)
+        const double strength = rng_.range(0.4, 1.0);
+        click += static_cast<float>(strength * (rng_.chance(0.5) ? 1 : -1)) * im.gain;
+      }
     }
   }
   patter = click;
@@ -491,7 +593,7 @@ void Ambience::moonSample(const AmbientParams& p, float out[kMaxChannels]) {
     s.spread = 0.0f;
     place_[kDebris].v.setTarget(layout_, forLayout(s), true);
   }
-  if (place_[kThud].on) place_[kThud].v.add(thud * 0.55f * stereoRef_, room_, nch);  // thumps up out of the ground where it struck
+  if (place_[kThud].on) place_[kThud].v.add(gate(SoundId::MoonImpactThud) * thud * 0.55f * stereoRef_, room_, nch);  // thumps up out of the ground where it struck
 
   // The alien: an eerie rising warble.
   float zap = 0;
@@ -502,7 +604,7 @@ void Ambience::moonSample(const AmbientParams& p, float out[kMaxChannels]) {
     zapPhase_ += kTwoPi * f * dt;
     const double env = std::pow(std::sin(3.14159265 * zt / 0.9), 1.5);
     zap = static_cast<float>((std::sin(zapPhase_) + 0.3 * std::sin(1.5 * zapPhase_)) * env) * 0.12f;
-    if (place_[kZap].on) place_[kZap].v.add(zap * stereoRef_, room_, nch);  // from the alien
+    if (place_[kZap].on) place_[kZap].v.add(gate(SoundId::MoonAlien) * zap * stereoRef_, room_, nch);  // from the alien
   }
 
   const float debrisF = 2.0f * std::sin(3.14159265f * std::min(900.0f, static_cast<float>(rate_) / 7.0f) / static_cast<float>(rate_));
@@ -512,13 +614,14 @@ void Ambience::moonSample(const AmbientParams& p, float out[kMaxChannels]) {
   debrisLow_[0] += debrisF * debrisBand_[0];
   const float high = patter * 6.0f - debrisLow_[0] - 0.6f * debrisBand_[0];
   debrisBand_[0] += debrisF * high;
-  if (place_[kDebris].on) place_[kDebris].v.add(debrisBand_[0] * 0.3f * stereoRef_, room_, nch);
+  if (place_[kDebris].on) place_[kDebris].v.add(gate(SoundId::MoonImpactDebris) * debrisBand_[0] * 0.3f * stereoRef_, room_, nch);
   for (int ch = 0; ch < chains_; ++ch) {
     if (!live(AmbientKind::Moon, ch)) continue;
     const float n = noise(chainRng(ch)) * noiseScale_;
     moonLow_[ch][0] += (n - moonLow_[ch][0]) * lowMoon_;
     moonLow_[ch][1] += (moonLow_[ch][0] - moonLow_[ch][1]) * lowMoon_;
-    out[ch] = pad[ch] + moonLow_[ch][1] * 14.0f * rumble * 0.35f;  // the rumble rolls all round (a bed)
+    const float drone = gate(SoundId::MoonDrone) * pad[ch];
+    out[ch] = drone + gate(SoundId::MoonImpactRumble) * moonLow_[ch][1] * 14.0f * rumble * 0.35f;  // the rumble rolls all round (a bed)
   }
   flushRoom(voiceOut_, mixMoon);
 }
@@ -528,15 +631,15 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
   const double dt = 1.0 / rate_;
   // Thin alpine wind. In a snowstorm it is much stronger and higher, with a whistle that glides
   // with the gusts and the fine hiss of ice crystals on top.
-  const float cutoffHz = (300.0f + 360.0f * gust_) * (1.0f + 1.3f * rain_);
+  const float cutoffHz = (380.0f + 220.0f * gust_) * (1.0f + 1.3f * rain_);
   const float lowWind = 1.0f - std::exp(-6.2831853f * cutoffHz / static_cast<float>(rate_));
-  const float windGain = (0.35f + 0.8f * gust_) * (1.0f + 5.0f * rain_) * 0.075f;
+  const float windGain = (0.55f + 0.35f * gust_) * (1.0f + 3.2f * rain_) * 0.06f;
   const int nch = layout_.channels();
   whistlePhase_ += kTwoPi * (620.0 + 340.0 * gust_ + 60.0 * std::sin(0.4 * t_)) * dt;
-  const float whistle = rain_ * rain_ * gust_ * 0.02f * static_cast<float>(std::sin(whistlePhase_));
+  const float whistle = rain_ * rain_ * gust_ * 0.014f * static_cast<float>(std::sin(whistlePhase_));
   if (rain_ < 1e-3f && !(p.rain > 0)) place_[kWhistle].on = false;
-  if (place_[kWhistle].on) place_[kWhistle].v.add(whistle * stereoRef_, room_, nch);  // drifting round the room
-  const float hiss = rain_ * (0.1f + 0.2f * gust_);
+  if (place_[kWhistle].on) place_[kWhistle].v.add(gate(SoundId::MountainsWhistle) * whistle * stereoRef_, room_, nch);  // drifting round the room
+  const float hiss = rain_ * (0.05f + 0.035f * gust_);
   // The stream: noise between two low-passes, quietly, that bubbles and gurgles: it is broken up by
   // a few unrelated fast ripples so that it does not sound like steady brushing.
   const float babble = std::clamp(0.35f + 0.65f * static_cast<float>(
@@ -550,6 +653,7 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
     cryPan_ = static_cast<float>(rng_.range(0.2, 0.8));
     cryPitch_ = static_cast<float>(rng_.range(0.9, 1.12));
     nextCry_ = t_ + rng_.range(15.0, 35.0);
+    holdIfOnce(SoundId::MountainsEagle, nextCry_);
     place_[kEagle].src = panSource(cryPan_);  // the eagle is in the sky
     place_[kEagle].src.elevation = 35.0f;
     place_[kEagle].v.setTarget(layout_, forLayout(place_[kEagle].src), true);
@@ -566,7 +670,7 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
       cry = static_cast<float>((std::sin(cryPhase_) + 0.5 * std::sin(2 * cryPhase_ + 0.4) + 0.3 * noise(rng_)) * env) * 0.09f * day;
     }
   }
-  if (cry != 0) place_[kEagle].v.add(cry * 1.4f, room_, nch);
+  if (cry != 0) place_[kEagle].v.add(gate(SoundId::MountainsEagle) * cry * 1.4f, room_, nch);
   // A woodpecker drums on a tree now and then, as often as the eagle cries: a quick run of dry,
   // woody knocks that dies away a little. Same rules: by day, not in a snowstorm.
   if (nextPeck_ == 0) nextPeck_ = t_ + rng_.range(8.0, 20.0);
@@ -576,6 +680,7 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
     peckPan_ = static_cast<float>(rng_.range(0.15, 0.85));
     peckPitch_ = static_cast<float>(rng_.range(0.85, 1.2));
     nextPeck_ = t_ + rng_.range(15.0, 35.0);
+    holdIfOnce(SoundId::MountainsWoodpecker, nextPeck_);
     place_[kPecker].src = panSource(peckPan_);  // on a tree, low
     place_[kPecker].src.elevation = 5.0f;
     place_[kPecker].v.setTarget(layout_, forLayout(place_[kPecker].src), true);
@@ -591,7 +696,7 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
                                0.5 * std::sin(kTwoPi * 2300.0 * peckPitch_ * lt) * std::exp(-lt * 260.0) +
                                0.3 * noise(rng_) * std::exp(-lt * 500.0)) * amp) * 0.12f * day;
   }
-  if (peck != 0) place_[kPecker].v.add(peck * 1.4f, room_, nch);
+  if (peck != 0) place_[kPecker].v.add(gate(SoundId::MountainsWoodpecker) * peck * 1.4f, room_, nch);
   // An avalanche: when the slab breaks and while it tumbles, snow, rock and trees knock against
   // each other: a burst of crackling at the start, then clicks and now and then a dull thump with
   // a crack when something big goes down.
@@ -607,7 +712,10 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
   const float thump = static_cast<float>(std::sin(thumpPhase_)) * thumpEnv_ * 0.35f;
   const double clickRate = 220.0 * breakEnv_ + 18.0 * p.avalanche * p.avalanche + 260.0 * thumpEnv_;
   float click = 0;
-  if (clickRate > 0 && rng_.uniform() < clickRate * dt) click = static_cast<float>(rng_.range(0.4, 1.0)) * (rng_.chance(0.5) ? 1.0f : -1.0f);
+  if (clickRate > 0 && rng_.uniform() < clickRate * dt) {
+    const float strength = static_cast<float>(rng_.range(0.4, 1.0));  // (drawn before the sign: the order of operands is not fixed)
+    click = strength * (rng_.chance(0.5) ? 1.0f : -1.0f);
+  }
   const float crackF = 2.0f * std::sin(3.14159265f * std::min(1800.0f, static_cast<float>(rate_) / 7.0f) / static_cast<float>(rate_));
   // An avalanche: a deep rumble that swells as it gets going, and the roar and crackle of tumbling
   // snow and rock on top of it.
@@ -627,14 +735,14 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
     }
     squealLow_[i][0] += (squeal - squealLow_[i][0]) * lowSqueal_;
     squealLow_[i][1] += (squealLow_[i][0] - squealLow_[i][1]) * lowSqueal_;
-    if (squeal != 0 || std::fabs(squealLow_[i][1]) > 1e-7f) place_[kSqueal0 + i].v.add(squealLow_[i][1] * 0.6f * stereoRef_, room_, nch);
+    if (squeal != 0 || std::fabs(squealLow_[i][1]) > 1e-7f) place_[kSqueal0 + i].v.add(gate(SoundId::MountainsSqueal) * squealLow_[i][1] * 0.6f * stereoRef_, room_, nch);
   }
   // The avalanche's crackle and thump are voices at the slide (a place with a full bass send); its rumble
   // and roar are noise, one chain per speaker, weighted by how near each speaker is to the slide.
   if (avalanche_ < 1e-3f && !(p.avalanche > 0)) place_[kSlide].on = false;
   crackLowAv_[0] += crackF * crackBandAv_[0];
   crackBandAv_[0] += crackF * (click * 8.0f - crackLowAv_[0] - 0.5f * crackBandAv_[0]);
-  if (place_[kSlide].on) place_[kSlide].v.add((crackBandAv_[0] * 0.35f + thump) * stereoRef_, room_, nch);
+  if (place_[kSlide].on) place_[kSlide].v.add(gate(SoundId::MountainsAvalancheCrack) * (crackBandAv_[0] * 0.35f + thump) * stereoRef_, room_, nch);
   const float mixMountains = mix_[static_cast<int>(AmbientKind::Mountains)];
 
   // Wind, ice and the stream are the bed, one chain per speaker (the stream runs on the ground, so
@@ -659,9 +767,9 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
         const float n3 = noise(r) * noiseScale_;
         streamLow_[ch][0] += (n3 - streamLow_[ch][0]) * lowStreamTop_;
         streamLow_[ch][1] += (n3 - streamLow_[ch][1]) * lowStreamBottom_;
-        streamOut = (streamLow_[ch][0] - streamLow_[ch][1]) * 0.085f * babble * (1.0f - 0.5f * rain_);
+        streamOut = gate(SoundId::MountainsStream) * (streamLow_[ch][0] - streamLow_[ch][1]) * 0.085f * babble * (1.0f - 0.5f * rain_);
       }
-      out[ch] = mountLow_[ch][1] * 9.0f * windGain + (n2 - iceLow_[ch]) * 0.6f * hiss + streamOut;
+      out[ch] = gate(SoundId::MountainsWind) * mountLow_[ch][1] * 6.3f * windGain + gate(SoundId::MountainsIce) * (n2 - iceLow_[ch]) * 0.24f * hiss + streamOut;
     }
     if (slideOn) {
       const float n4 = noise(r) * noiseScale_;
@@ -669,7 +777,7 @@ void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
       slideLow_[ch][1] += (slideLow_[ch][0] - slideLow_[ch][1]) * lowSlide_;
       const float n5 = noise(r) * noiseScale_;
       slideMid_[ch] += (n5 - slideMid_[ch]) * lowSlideMid_;
-      voiceOut_[ch] += wSlide * (slideLow_[ch][1] * 14.0f * slide * slide * roll + slideMid_[ch] * 0.7f * slide * slide * slide * roll) * mixMountains;
+      voiceOut_[ch] += gate(SoundId::MountainsAvalancheRumble) * wSlide * (slideLow_[ch][1] * 14.0f * slide * slide * roll + slideMid_[ch] * 0.7f * slide * slide * slide * roll) * mixMountains;
     }
   }
   flushRoom(voiceOut_, mixMountains);
@@ -681,22 +789,24 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   const float mixDesert = mix_[static_cast<int>(AmbientKind::Desert)];
   if (tornado_ < 1e-3f && !(p.tornado > 0)) place_[kTornado].on = false;
   if (wormNear_ < 1e-3f && storm_ < 1e-3f && !(p.worm > 0) && !(p.storm > 0)) place_[kWorm].on = false;
-  // Dry wind: low-passed noise like the forest's, but steadier and a little higher. In a sandstorm
-  // it howls stronger, with the hiss of blown sand on top.
-  const float cutoffHz = (260.0f + 300.0f * gust_) * (1.0f + 0.7f * rain_);
-  const float lowWind = 1.0f - std::exp(-6.2831853f * cutoffHz / static_cast<float>(rate_));
+  // Dry wind, after a recording of sand and wind: a thin howl, noise through a narrow resonance (Q about 7) at 420-570 Hz that drifts with the
+  // gusts (higher in a sandstorm), with the hiss of blown sand on top.
+  const float howlHz = (420.0f + 150.0f * gust_) * (1.0f + 0.3f * std::min(1.0f, rain_));
+  const float lowWind = 1.0f - std::exp(-6.2831853f * 220.0f / static_cast<float>(rate_));
+  const float howlF = 2.0f * std::sin(3.14159265f * howlHz / static_cast<float>(rate_));
   // Calm weather is barely a breath; a sandstorm or a tornado brings the full wind.
-  const float calm = 0.22f + 0.78f * std::min(1.0f, rain_ + tornado_);
+  const float calm = 0.4f + 0.6f * std::min(1.0f, rain_ + tornado_);
   const float windGain = (0.45f + 0.8f * gust_) * (1.0f + 3.0f * rain_ + 0.8f * tornado_) *
                          (1.0f - 0.3f * night_) * calm * 0.085f;
-  const float sandLevel = std::max(rain_, tornado_ * 0.6f) * (0.55f + 0.45f * gust_);
+  // (the sand is always there as a faint hiss that swells with the gusts, and a storm brings the full hiss)
+  const float sandLevel = std::max(rain_, tornado_ * 0.6f) * (0.55f + 0.45f * gust_) + 0.1f * (0.3f + 0.7f * gust_ * gust_);
   // A tornado: a deep roar that turns, loud and quiet about three times a second.
   tornadoPhase_ += kTwoPi * 2.8 * dt;
   const float spin = 0.65f + 0.35f * static_cast<float>(std::sin(tornadoPhase_));
   const float roar = tornado_ * std::sqrt(tornado_) * spin * 2.0f;
   // Crickets at night, fewer than in the forest.
   const float cricketA = cricket(t_, 2.1, 33, 4300), cricketB = 0.7f * cricket(t_ + 0.5, 1.7, 28, 4800);
-  const float chirps = night_ * 0.014f * (cricketA + cricketB);
+  const float chirps = gate(SoundId::DesertCrickets) * night_ * 0.014f * (cricketA + cricketB);
   const bool singing = nch > 2 && night_ > 1e-3f;  // in a room each cricket is a voice at its own place
   for (int i = 0; i < 2; ++i) {
     Place& pl = place_[kDesertCricket0 + i];
@@ -704,10 +814,21 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
       pl.on = singing;
       if (singing) pl.v.setTarget(layout_, forLayout(pl.src), true);
     }
-    if (singing) pl.v.add(night_ * 0.014f * (i ? cricketB : cricketA) * stereoRef_, room_, nch);
+    if (singing) pl.v.add(gate(SoundId::DesertCrickets) * night_ * 0.014f * (i ? cricketB : cricketA) * stereoRef_, room_, nch);
   }
   // The sandworm below, as it nears: a growl in the ground.
   const float growl = storm_ * storm_ * 0.5f * std::clamp(0.55f + 0.45f * roll_, 0.1f, 1.0f);
+  // Under it a drone, after a recording of sandworm sounds: a tone that wanders between 22 and 50 Hz with strong harmonics to 200 Hz, trembling about
+  // 21 times a second (14 to 28, unevenly) and swelling slowly, over the noise of the ground. (Phases only; no dice.)
+  float drone = 0;
+  if (growl > 0) {
+    const double f = 36.0 + 10.0 * std::sin(kTwoPi * 0.07 * t_) + 4.0 * std::sin(kTwoPi * 0.19 * t_ + 1.0);
+    wormPhase_ += kTwoPi * f * dt;
+    wormTrem_ += kTwoPi * (21.0 + 7.0 * std::sin(kTwoPi * 0.11 * t_)) * dt;
+    const double tone = std::sin(wormPhase_) + 0.6 * std::sin(2 * wormPhase_ + 0.5) + 0.4 * std::sin(3 * wormPhase_ + 1.0) +
+                        0.25 * std::sin(4 * wormPhase_ + 2.0) + 0.12 * std::sin(5 * wormPhase_ + 0.3);
+    drone = static_cast<float>(std::tanh(0.9 * tone) * (1.0 - 0.35 * (0.5 + 0.5 * std::sin(wormTrem_))) * (0.8 + 0.2 * std::sin(kTwoPi * 0.4 * t_)));
+  }
   // The worm bellows now and then while it crosses: a very deep, trumpeting roar. The pitch
   // swoops up and sinks again, the tone is rough (a fast tremble) and low-passed to stay deep.
   if (wormNear_ > 0.05f) {
@@ -716,6 +837,7 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
       roarStart_ = t_;
       roarDur_ = rng_.range(2.0, 2.8);
       nextRoar_ = t_ + roarDur_ + rng_.range(1.2, 3.5);
+      holdIfOnce(SoundId::DesertWormBellow, nextRoar_);
     }
   } else {
     nextRoar_ = 0;
@@ -725,16 +847,18 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   if (rt >= 0 && rt < roarDur_) {
     const double u = rt / roarDur_;
     const double env = std::min(1.0, rt / 0.3) * std::min(1.0, (roarDur_ - rt) / 0.8);
-    const double hz = 34.0 + 46.0 * std::sin(3.14159265 * std::pow(u, 0.7)) + 3.0 * std::sin(kTwoPi * 5.5 * rt);
+    const double hz = 30.0 + 56.0 * std::sin(3.14159265 * std::pow(u, 0.7)) + 3.0 * std::sin(kTwoPi * 5.5 * rt);
     roarPhase_ += kTwoPi * hz * dt;
-    const double tone = std::tanh(2.4 * std::sin(roarPhase_) + 1.3 * std::sin(2 * roarPhase_ + 0.6) +
-                                  0.7 * std::sin(3 * roarPhase_ + 1.1));
-    bellow = static_cast<float>(tone * env * (1.0 + 0.4 * std::sin(kTwoPi * 23.0 * t_)));
+    // After a recording of sandworm sounds: a very deep, rough tone with strong harmonics up to about 200 Hz, trembling 17 to 34 times a second (unevenly).
+    roarTrem_ += kTwoPi * (26.0 + 8.0 * std::sin(kTwoPi * 0.9 * rt)) * dt;
+    const double tone = std::tanh(2.4 * std::sin(roarPhase_) + 1.5 * std::sin(2 * roarPhase_ + 0.6) +
+                                  1.0 * std::sin(3 * roarPhase_ + 1.1) + 0.5 * std::sin(4 * roarPhase_ + 1.7));
+    bellow = static_cast<float>(tone * env * (1.0 + 0.3 * std::sin(roarTrem_)));
   }
   roarLow_[0] += (bellow - roarLow_[0]) * lowRoar_;
   roarLow_[1] += (roarLow_[0] - roarLow_[1]) * lowRoar_;
   const float roarOut = roarLow_[1] * 0.45f * wormNear_;
-  if (place_[kWorm].on && std::fabs(roarOut) > 1e-9f) place_[kWorm].v.add(roarOut * stereoRef_, room_, nch);  // the bellow comes from the worm (nothing to add between bellows)
+  if (place_[kWorm].on && std::fabs(roarOut) > 1e-9f) place_[kWorm].v.add(gate(SoundId::DesertWormBellow) * roarOut * stereoRef_, room_, nch);  // the bellow comes from the worm (nothing to add between bellows)
   // Crushing: chewing. Each thing it swallows is ground between a few soft bites, every one a
   // short swell of low-passed noise (no sharp start, so it never sounds like a shot), over a faint
   // low grumble.
@@ -742,16 +866,18 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   for (int i = 0; i < 4; ++i) {
     const Crunch& c = crunches_[i];
     const double tau = t_ - c.start;
-    if (c.gain <= 0 || tau > 1.6) place_[kCrunch0 + i].on = false;
-    if (c.gain <= 0 || tau < 0 || tau > 1.6) continue;
+    if (c.gain <= 0 || tau > 2.4) place_[kCrunch0 + i].on = false;
+    if (c.gain <= 0 || tau < 0 || tau > 2.4) continue;
     for (int b = 0; b < c.bites; ++b) {
+      // A wet chomp, after a recording of a monster biting: it swells over about 70 ms and fades over about 130 ms, gritty throughout.
       const double bt = tau - c.bite[b];
-      if (bt < 0 || bt > 0.09) continue;
-      const double swell = std::sin(3.14159265 * bt / 0.09);
-      crunchEnv[i] += static_cast<float>(c.gain * c.force[b] * swell * swell);
+      if (bt < 0 || bt > 0.3) continue;
+      const double swell = bt < 0.07 ? std::pow(bt / 0.07, 1.5) : std::exp(-(bt - 0.07) / 0.06);
+      const double grit = 0.65 + 0.35 * std::sin(kTwoPi * 61.0 * bt + c.bite[b] * 40.0) * std::sin(kTwoPi * 37.0 * bt + 1.0);
+      crunchEnv[i] += static_cast<float>(c.gain * c.force[b] * swell * grit);
     }
     const float g = static_cast<float>(c.gain * std::sin(kTwoPi * 62.0 * tau) * std::min(1.0, tau / 0.12) * std::exp(-tau / 0.7));
-    if (place_[kCrunch0 + i].on) place_[kCrunch0 + i].v.add(g * 0.03f * stereoRef_, room_, nch);
+    if (place_[kCrunch0 + i].on) place_[kCrunch0 + i].v.add(gate(SoundId::DesertWormChew) * g * 0.03f * stereoRef_, room_, nch);
   }
   const bool chewing = crunchEnv[0] > 0 || crunchEnv[1] > 0 || crunchEnv[2] > 0 || crunchEnv[3] > 0;
 
@@ -762,7 +888,9 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
     if (!live(AmbientKind::Desert, ch)) continue;
     Rng& r = chainRng(ch);
     const float n = noise(r) * noiseScale_;
-    desertLow_[ch][0] += (n - desertLow_[ch][0]) * lowWind;
+    howl_[ch][0] += howlF * howl_[ch][1];  // a state-variable resonance: [0] its low-pass, [1] its band-pass (the howl)
+    howl_[ch][1] += howlF * (n - howl_[ch][0] - 0.14f * howl_[ch][1]);
+    desertLow_[ch][0] += (n - desertLow_[ch][0]) * lowWind;  // and under it a soft body (a breath, the bass channel has it)
     desertLow_[ch][1] += (desertLow_[ch][0] - desertLow_[ch][1]) * lowWind;
     // (Past the stereo pair, whose generator must advance as it always did, a layer that is silent is not computed.)
     if (ch < 2 || sandLevel > 0) {
@@ -786,8 +914,11 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
       const float nc = noise(r) * noiseScale_;
       crunchLow_[ch][0] += (nc - crunchLow_[ch][0]) * lowCrunch_;
       crunchLow_[ch][1] += (crunchLow_[ch][0] - crunchLow_[ch][1]) * lowCrunch_;
-      // the grinding is the noise below ~500 Hz, with a little more of the bite's grit above it
-      crunchOut = (crunchLow_[ch][1] * 7.0f + (nc - crunchLow_[ch][0]) * 0.25f) * chew;
+      // the wet crunch: noise below about 800 Hz (steeply: the recording has its energy at 250 Hz to 1 kHz and next to nothing above 4 kHz), over a little grinding
+      crunchTop_[ch][0] += (nc - crunchTop_[ch][0]) * lowCrunchTop_;
+      crunchTop_[ch][1] += (crunchTop_[ch][0] - crunchTop_[ch][1]) * lowCrunchTop_;
+      crunchTop_[ch][2] += (crunchTop_[ch][1] - crunchTop_[ch][2]) * lowCrunchTop_;
+      crunchOut = gate(SoundId::DesertWormChew) * (crunchLow_[ch][1] * 1.0f + crunchTop_[ch][2] * 12.0f) * chew;
     }
     if (ch < 2 || growl > 0) {
       const float n4 = noise(r) * noiseScale_;
@@ -795,10 +926,10 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
       deepLow_[ch][1] += (deepLow_[ch][0] - deepLow_[ch][1]) * lowDeep_;
     }
     float placed = crunchOut;
-    if (roar > 0) placed += weight(kTornado, ch) * tornadoLow_[ch][1] * 8.0f * roar;
-    if (growl > 0) placed += weight(kWorm, ch) * deepLow_[ch][1] * 20.0f * growl;
+    if (roar > 0) placed += gate(SoundId::DesertTornado) * weight(kTornado, ch) * tornadoLow_[ch][1] * 8.0f * roar;
+    if (growl > 0) placed += gate(SoundId::DesertWormGrowl) * weight(kWorm, ch) * (drone * 0.8f + deepLow_[ch][1] * 7.0f) * growl;
     voiceOut_[ch] += placed * mixDesert;
-    out[ch] = desertLow_[ch][1] * 9.0f * windGain + (sandLow_[ch][1] - sandLow_[ch][0]) * 0.5f * sandLevel +
+    out[ch] = gate(SoundId::DesertWind) * (howl_[ch][1] * 1.9f + desertLow_[ch][1] * 1.6f) * windGain + gate(SoundId::DesertSand) * (sandLow_[ch][1] - sandLow_[ch][0]) * 0.12f * sandLevel +
               (ch < 2 && nch <= 2 ? chirps * (ch ? 0.9f : 1.0f) : 0.0f);
   }
   flushRoom(voiceOut_, mixDesert);
@@ -818,6 +949,7 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
     v.pan = static_cast<float>(rng_.range(0.1, 0.9));
     v.gain = static_cast<float>(rng_.range(0.5, 1.0));
     nextPass_ = t_ + rng_.range(1.2, 4.5) * (1.0 + 2.0 * night_);
+    holdIfOnce(SoundId::CityCar, nextPass_);
     Place& pl = place_[kEngine0 + static_cast<int>(&v - passes_)];  // the car is placed where its pan says
     pl.src = panSource(v.pan);
     pl.v.setTarget(layout_, pl.src, true);
@@ -835,7 +967,7 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
       tone = static_cast<float>(std::tanh(1.8 * std::sin(v.phase) + 0.8 * std::sin(2 * v.phase + 0.4) + 0.5 * std::sin(3 * v.phase)) * env * v.gain);
     }
     engineLow_[i] += (tone - engineLow_[i]) * lowEngine_;
-    if (tone != 0 || std::fabs(engineLow_[i]) > 1e-7f) place_[kEngine0 + i].v.add(engineLow_[i] * 0.16f * day, room_, nch);
+    if (tone != 0 || std::fabs(engineLow_[i]) > 1e-7f) place_[kEngine0 + i].v.add(gate(SoundId::CityCar) * engineLow_[i] * 0.16f * day, room_, nch);
   }
   // Horns: now and then one or two honks, rarer at night.
   if (nextHonk_ == 0) nextHonk_ = t_ + rng_.range(2.0, 6.0);
@@ -848,6 +980,7 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
     h.long_ = rng_.chance(0.2) ? 1.0f : 0.0f;
     h.count = (h.long_ > 0 || rng_.chance(0.55)) ? 1 : 2;
     nextHonk_ = t_ + rng_.range(5.0, 16.0) * (1.0 + 2.5 * night_);
+    holdIfOnce(SoundId::CityHorn, nextHonk_);
     place_[kHorn].src = panSource(h.pan);  // honks are seconds apart: one place serves them all
     place_[kHorn].v.setTarget(layout_, place_[kHorn].src, true);
   }
@@ -867,7 +1000,7 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
     }
   }
   hornLow_ += (horn - hornLow_) * lowHorn_;
-  if (horn != 0 || std::fabs(hornLow_) > 1e-7f) place_[kHorn].v.add(hornLow_ * 0.045f, room_, nch);
+  if (horn != 0 || std::fabs(hornLow_) > 1e-7f) place_[kHorn].v.add(gate(SoundId::CityHorn) * hornLow_ * 0.045f, room_, nch);
   // The siren of an ambulance or a fire engine: two notes, the pitch gliding between them.
   const float sirenTarget = std::fmod(t_, 1.0) < 0.5 ? 960.0f : 770.0f;
   sirenFreq_ += (sirenTarget - sirenFreq_) * 0.0025f * 48000.0f / static_cast<float>(rate_);
@@ -913,7 +1046,11 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
   }
   // A fire: a low roar and crackling.
   const bool crackle = rng_.uniform() < std::min(1.0, 90.0 * fireNear_ * dt * 4.0);
-  const float spark = crackle ? static_cast<float>(rng_.range(0.4, 1.0)) * (rng_.chance(0.5) ? 1.0f : -1.0f) : 0.0f;
+  float spark = 0.0f;
+  if (crackle) {
+    const float strength = static_cast<float>(rng_.range(0.4, 1.0));  // (drawn before the sign: the order of operands is not fixed)
+    spark = strength * (rng_.chance(0.5) ? 1.0f : -1.0f);
+  }
   fireCrack_ += (spark - fireCrack_) * 0.35f;
 
   // The sources the world has a place for sound from where they are: the sirens, the train's knocks and
@@ -925,10 +1062,11 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
   if (trainNear_ < 1e-3f && !(p.train > 0)) place_[kTrain].on = false;
   if (planeNear_ < 1e-3f && !(p.plane > 0)) place_[kPlane].on = false;
   if (fireNear_ < 1e-3f && !(p.fire > 0)) place_[kFire].on = false;
-  if (place_[kSiren].on) place_[kSiren].v.add(siren * 0.15f * stereoRef_, room_, nch);
-  if (place_[kWail].on) place_[kWail].v.add(wail * 0.13f * stereoRef_, room_, nch);
-  if (place_[kTrain].on) place_[kTrain].v.add((thunk * 0.12f * trainNear_ * trainMove_ + trainHorn * 0.05f * trainNear_ + squeal * 0.08f) * stereoRef_, room_, nch);
-  if (place_[kFire].on) place_[kFire].v.add(fireCrack_ * 0.3f * fireNear_ * stereoRef_, room_, nch);
+  if (place_[kSiren].on) place_[kSiren].v.add(gate(SoundId::CitySiren) * siren * 0.15f * stereoRef_, room_, nch);
+  if (place_[kWail].on) place_[kWail].v.add(gate(SoundId::CityWail) * wail * 0.13f * stereoRef_, room_, nch);
+  if (place_[kTrain].on) place_[kTrain].v.add((gate(SoundId::CityTrain) * thunk * 0.12f * trainNear_ * trainMove_ + gate(SoundId::CityTrainHorn) * trainHorn * 0.05f * trainNear_ +
+                                              gate(SoundId::CityTrainBrakes) * squeal * 0.08f) * stereoRef_, room_, nch);
+  if (place_[kFire].on) place_[kFire].v.add(gate(SoundId::CityFire) * fireCrack_ * 0.3f * fireNear_ * stereoRef_, room_, nch);
 
   const float mixCity = mix_[static_cast<int>(AmbientKind::City)];
   // Traffic is the bed, one chain per speaker. The train's rumble and clatter, the fire's roar and the
@@ -948,7 +1086,7 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
       const float n2 = noise(r) * noiseScale_;
       carMid_[ch][0] += (n2 - carMid_[ch][0]) * lowCarMid_;
       carMid_[ch][1] += (n2 - carMid_[ch][1]) * lowCarTop_;
-      out[ch] = carLow_[ch][1] * 9.0f * 0.075f * day + (carMid_[ch][0] - carMid_[ch][1]) * 0.45f * 0.04f * day;
+      out[ch] = gate(SoundId::CityTraffic) * carLow_[ch][1] * 9.0f * 0.075f * day + gate(SoundId::CityTraffic) * (carMid_[ch][0] - carMid_[ch][1]) * 0.45f * 0.04f * day;
     }
     float placed = 0;
     if (train) {
@@ -959,36 +1097,60 @@ void Ambience::citySample(const AmbientParams& p, float out[kMaxChannels]) {
       trainBand_[ch][0] += (n4 - trainBand_[ch][0]) * lowTrainBand_;
       trainBand_[ch][1] += (n4 - trainBand_[ch][1]) * lowKlack_;
       trainHissLow_[ch] += (n4 - trainHissLow_[ch]) * 0.25f;  // what the low-pass leaves of the noise is the hiss
-      placed += wTrain * ((trainLow_[ch][1] * 9.0f * 0.07f * trainNear_ * trainNear_ +
-                           (trainBand_[ch][0] - trainBand_[ch][1]) * 1.6f * clack * trainNear_) * trainMove_ +
-                          (n4 - trainHissLow_[ch]) * 0.9f * trainHiss_ * trainNear_);
+      placed += wTrain * ((gate(SoundId::CityTrain) * trainLow_[ch][1] * 9.0f * 0.07f * trainNear_ * trainNear_ +
+                           gate(SoundId::CityTrain) * (trainBand_[ch][0] - trainBand_[ch][1]) * 1.6f * clack * trainNear_) * trainMove_ +
+                          gate(SoundId::CityTrainAir) * (n4 - trainHissLow_[ch]) * 0.9f * trainHiss_ * trainNear_);
     }
     if (fire) {
       const float n5 = noise(r) * noiseScale_;
       fireLow_[ch][0] += (n5 - fireLow_[ch][0]) * lowFire_;
       fireLow_[ch][1] += (fireLow_[ch][0] - fireLow_[ch][1]) * lowFire_;
-      placed += wFire * fireLow_[ch][1] * 9.0f * 0.11f * fireNear_;
+      placed += gate(SoundId::CityFire) * wFire * fireLow_[ch][1] * 9.0f * 0.11f * fireNear_;
     }
     if (plane) {
       const float n6 = noise(r) * noiseScale_;
       planeLow_[ch][0] += (n6 - planeLow_[ch][0]) * lowJet_;
       planeLow_[ch][1] += (planeLow_[ch][0] - planeLow_[ch][1]) * lowJet_;
-      placed += wPlane * planeLow_[ch][1] * 9.0f * 0.06f * planeNear_ * planeNear_;
+      placed += gate(SoundId::CityPlane) * wPlane * planeLow_[ch][1] * 9.0f * 0.06f * planeNear_ * planeNear_;
     }
     voiceOut_[ch] += placed * mixCity;
   }
   flushRoom(voiceOut_, mixCity);
 }
 
+float Ambience::krakenVoice(KrakenVoice& v, double f0, float rough, float gravel) {
+  v.phase += f0 / rate_;
+  if (v.phase >= 1.0) {
+    v.phase -= 1.0;
+    ++v.cycle;
+  }
+  // A glottal pulse: a sharp rise that dies away (its mean is taken off). With roughness every second pulse is weaker, which is
+  // what makes a big cat's roar harsh, and an octave of subharmonic roughness underneath it.
+  const float strength = (v.cycle & 1u) ? 1.0f - 0.5f * rough : 1.0f;
+  const float pulse = strength * (static_cast<float>(std::exp(-7.0 * v.phase)) - 0.14f);
+  const float n = noise(fxRng_) * noiseScale_;
+  v.gravel += (n - v.gravel) * lowGravel_;
+  const float src = pulse + gravel * v.gravel * 4.0f;
+  float sum = 0;
+  const float gains[3] = {1.0f, 0.8f, 0.45f};
+  for (int i = 0; i < 3; ++i) {  // three resonances (state-variable filters), Q about 4
+    v.res[i][0] += krakenRes_[i] * v.res[i][1];
+    const float high = src - v.res[i][0] - 0.25f * v.res[i][1];
+    v.res[i][1] += krakenRes_[i] * high;
+    sum += gains[i] * v.res[i][1];
+  }
+  v.low[0] += (sum - v.low[0]) * lowKraken_;
+  v.low[1] += (v.low[0] - v.low[1]) * lowKraken_;
+  return v.low[1];
+}
+
 void Ambience::aquariumSample(const AmbientParams& p, float out[kMaxChannels]) {
   const double dt = 1.0 / rate_;
   const int nch = layout_.channels();
-  const bool room3d = nch > 2;  // in a room the water is all around: bubbles rise at every side and the glints come from every speaker
+  const bool room3d = nch > 2;  // in a room the water is all around: bubbles rise at every side
   const float mixAq = mix_[static_cast<int>(AmbientKind::Aquarium)];
   if (storm_ < 1e-3f && !(p.storm > 0)) place_[kGrowl].on = false;
-  // Slow swells of the water, from the same irregular gusts that move the wind; night is a bit calmer.
-  const float swell = (0.55f + 0.9f * gust_) * (1.0f - 0.25f * night_);
-
+  // An aquarium is all but silent: bubbles, glints of tiny ones, and what swims by.
   // Random bubbles rise now and then, sometimes in a little cluster.
   if (nextBubble_ == 0) nextBubble_ = t_ + 0.5;
   if (t_ >= nextBubble_) {
@@ -997,8 +1159,12 @@ void Ambience::aquariumSample(const AmbientParams& p, float out[kMaxChannels]) {
     Source string[3];
     if (room3d) bubbleString(fxRng_, n, string);
     for (int i = 0; i < n; ++i) {
-      bubble(i * rng_.range(0.05, 0.22), static_cast<float>(rng_.range(350, 1100)),
-             static_cast<float>(rng_.range(0.04, 0.10)), static_cast<float>(rng_.range(0.03, 0.07)), room3d ? &string[i] : nullptr);
+      // (the draws are made one after the other: the arguments of a call are evaluated in no fixed order, and the sound must not depend on the compiler)
+      const double delay = i * rng_.range(0.05, 0.22);
+      const float hz = static_cast<float>(rng_.range(350, 1100));
+      const float length = static_cast<float>(rng_.range(0.04, 0.10));
+      const float gain = static_cast<float>(rng_.range(0.03, 0.07));
+      bubble(SoundId::AquariumBubbles, delay, hz, length, gain, room3d ? &string[i] : nullptr);
     }
     nextBubble_ = t_ + rng_.range(0.25, 1.4) * (1.0 + 0.8 * night_);
   }
@@ -1011,19 +1177,38 @@ void Ambience::aquariumSample(const AmbientParams& p, float out[kMaxChannels]) {
     const double phase = kTwoPi * b.f0 * (tau + 1.1 * tau * tau / b.dur);
     const float v = static_cast<float>(std::sin(phase) * (1.0 - std::exp(-tau * 900.0)) *
                                        std::exp(-tau / (b.dur * 0.38))) * b.amp;
-    if (place_[kBubble0 + i].on) place_[kBubble0 + i].v.add(v, room_, nch);  // the blip's own pan law, or its place in the room
+    if (place_[kBubble0 + i].on) place_[kBubble0 + i].v.add(gate(b.sound) * v, room_, nch);  // the blip's own pan law, or its place in the room
   }
 
-  // A whale passing: a long, gliding moan that repeats while it is near.
+  // A whale passing: a phrase of three to five units that repeats while it is near. Each unit is a tone that glides, with harmonics under a
+  // formant that rises during it, sometimes a subharmonic and a pulsing grunt, and a breath of noise; it is heard through the water.
   float song = 0;
   const float whaleLevel = whale_ * std::sqrt(whale_);
   if (whale_ > 0.03f) {
     if (nextSong_ == 0) nextSong_ = t_ + rng_.range(1.0, 3.0);
     const bool singing = t_ - song_.start <= song_.dur && song_.dur > 0;
     if (!singing && t_ >= nextSong_) {
-      song_ = Song{t_, rng_.range(3.0, 5.0), static_cast<float>(rng_.range(70, 110)),
-                   static_cast<float>(rng_.range(0.3, 0.7)), 0};
+      const double dur = rng_.range(3.0, 5.0);
+      rng_.range(70, 110);  // (the old pitch draw, kept so that the other sounds' dice stay as they are)
+      song_ = Song{};
+      song_.start = t_;
+      song_.dur = dur;
+      song_.pan = static_cast<float>(rng_.range(0.3, 0.7));
       nextSong_ = t_ + song_.dur + rng_.range(3.0, 8.0) * (1.6 - whale_);
+      holdIfOnce(SoundId::AquariumWhale, nextSong_);
+      // One or two units share the phrase; their pitches are drawn from the effects' dice.
+      song_.units = dur > 4.4 ? 2 : 1;
+      const double gap = 0.4;
+      double at = 0.05;
+      for (int i = 0; i < song_.units; ++i) {
+        Song::Unit& u = song_.unit[i];
+        u.at = at;
+        u.len = (dur - 0.1 - gap * (song_.units - 1)) / song_.units;
+        at += u.len + gap;
+        const float top = static_cast<float>(fxRng_.range(160.0, 215.0));
+        for (int k = 0; k < 4; ++k) u.f[k] = static_cast<float>(fxRng_.range(135.0, top));
+        if (fxRng_.chance(0.5)) u.f[0] = top;  // some start high and sink, some start low
+      }
       // The phrase starts where the whale is (a caller that has no whale on the stage keeps the old random pan).
       const Emitter& whale = p.emitters[static_cast<int>(EmitterKey::Whale)];
       place_[kWhale].src = whale.level > 0 ? stageSource(whale.x, whale.y, 0.6f, 0.4f) : panSource(song_.pan);
@@ -1034,78 +1219,90 @@ void Ambience::aquariumSample(const AmbientParams& p, float out[kMaxChannels]) {
     nextSong_ = 0;
   }
   if (t_ - song_.start <= song_.dur && song_.dur > 0) {
-    const double tau = t_ - song_.start, x = tau / song_.dur;
-    const double f = song_.f0 * (1.0 + 0.55 * std::sin(3.14159265 * x) + 0.3 * x +
-                                 0.02 * std::sin(kTwoPi * 5.5 * tau));
-    song_.phase += kTwoPi * f * dt;
-    const double env = std::sin(3.14159265 * x);
-    song = static_cast<float>((std::sin(song_.phase) + 0.35 * std::sin(2 * song_.phase + 0.5) +
-                               0.12 * std::sin(3 * song_.phase)) * env * env) * whaleLevel * 0.16f;
-    if (place_[kWhale].on) place_[kWhale].v.add(song * 1.4f, room_, nch);
+    const double tau = t_ - song_.start;
+    double sum = 0;
+    for (int i = 0; i < song_.units; ++i) {
+      const Song::Unit& u = song_.unit[i];
+      const double local = tau - u.at;
+      if (local < 0 || local > u.len) continue;
+      const double x = local / u.len;
+      const double rise = std::clamp(x / 0.55, 0.0, 1.0), fall = std::clamp((1.0 - x) / 0.3, 0.0, 1.0);
+      const double env = std::min(rise * rise * (3.0 - 2.0 * rise), fall * fall * (3.0 - 2.0 * fall));  // a slow swell and a quicker fade
+      const double seg = x * 3.0;
+      const int k = std::min(2, static_cast<int>(seg));
+      const double m = seg - k, smooth = m * m * (3.0 - 2.0 * m);
+      const double f = u.f[k] + (u.f[k + 1] - u.f[k]) * smooth;
+      song_.phase += kTwoPi * f * dt;
+      sum += (std::sin(song_.phase) + 0.02 * std::sin(2.0 * song_.phase + 0.3) + 0.03 * std::sin(3.0 * song_.phase + 0.6)) * env;
+    }
+    whaleLow_[0] += (static_cast<float>(sum) - whaleLow_[0]) * lowWhale_;
+    whaleLow_[1] += (whaleLow_[0] - whaleLow_[1]) * lowWhale_;
+    song = whaleLow_[1] * whaleLevel * 0.25f;
+    if (place_[kWhale].on) place_[kWhale].v.add(gate(SoundId::AquariumWhale) * song * 1.4f, room_, nch);
   } else {
     place_[kWhale].on = false;
   }
 
-  // The growl of something huge (the kraken) as it nears.
-  const float growl = storm_ * storm_ * 0.5f * std::clamp(0.55f + 0.45f * roll_, 0.1f, 1.0f);
-  // What its tentacles catch is gulped down: two soft glugs, each a tone that sinks in pitch and
-  // wobbles a little, heard through the water (low-passed, so it is muffled).
-  float gulp = 0;
-  bool gulping = false;  // a gulp is under way or about to start
+  // The kraken as it nears: now and then a growl, a rough, pulsing voice like a lion's but far lower, from where it is.
+  if (storm_ > 0.04f) {
+    if (nextGrowl_ == 0) nextGrowl_ = t_ + rng_.range(0.5, 1.5);
+    if (t_ >= nextGrowl_ && t_ - growlStart_ > growlDur_) {
+      growlStart_ = t_;
+      growlDur_ = rng_.range(1.2, 2.2);
+      nextGrowl_ = t_ + growlDur_ + rng_.range(2.0, 5.0) * (1.5 - std::min(1.0f, storm_));
+      holdIfOnce(SoundId::AquariumKrakenGrowl, nextGrowl_);
+    }
+  } else {
+    nextGrowl_ = 0;
+  }
+  if (t_ - growlStart_ <= growlDur_ && place_[kGrowl].on) {
+    const double tau = t_ - growlStart_, x = tau / growlDur_;
+    const double env = std::pow(std::sin(3.14159265 * x), 0.6) * (0.65 + 0.35 * std::sin(kTwoPi * 21.0 * tau));  // it pulses, about 21 times a second
+    const double f0 = 30.0 + 22.0 * std::sin(3.14159265 * x) * (1.0 + 0.1 * std::sin(kTwoPi * 7.0 * tau));  // it rises and falls, as a roar does
+    const float v = krakenVoice(growlVoice_, f0, static_cast<float>(0.4 + 0.5 * x), 0.5f);
+    place_[kGrowl].v.add(gate(SoundId::AquariumKrakenGrowl) * v * static_cast<float>(env) * std::min(1.0f, storm_) * 1.1f * stereoRef_, room_, nch);
+  }
+  // What its tentacles catch is gulped: a tick of the jaws, then four muffled glugs, each an almost pure tone that sinks in pitch (after a recording:
+  // the first swells over 70 ms, the second pops, the third is faint, the fourth climbs).
+  float bite = 0;
+  bool biting = false;  // a gulp is under way or about to start
+  struct Glug { double at, from, to, rate, attack, decay, gain; };  // start, pitch it starts and settles at (Hz), how fast it settles (s), its swell and fade (s), its level
+  static constexpr Glug kGlugs[4] = {{0.06, 800.0, 230.0, 0.05, 0.05, 0.12, 0.7},  {0.215, 360.0, 120.0, 0.03, 0.003, 0.03, 0.75},
+                                     {0.275, 420.0, 130.0, 0.04, 0.003, 0.03, 0.25}, {0.355, 260.0, 380.0, 0.03, 0.02, 0.05, 0.3}};
   for (const Gulp& g : gulps_) {
     const double tau = t_ - g.start;
-    if (g.used && tau <= 0.5) gulping = true;
+    if (g.used && tau <= 0.5) biting = true;
     if (!g.used || tau < 0 || tau > 0.5) continue;
-    for (int k = 0; k < 2; ++k) {  // the second glug follows a moment later, lower
-      const double lt = tau - k * 0.2;
-      if (lt < 0 || lt > 0.17) continue;
-      const double u = lt / 0.17;
-      const double hz = g.pitch * (k ? 0.8 : 1.0) * (250.0 - 120.0 * u) * (1.0 + 0.06 * std::sin(kTwoPi * 24.0 * lt));
-      gulpPhase_ += kTwoPi * hz * dt;
-      const double env = std::sin(3.14159265 * u);
-      gulp += static_cast<float>(env * env * (std::sin(gulpPhase_) + 0.45 * std::sin(2 * gulpPhase_ + 0.5)));
+    if (tau < 0.012) bite += noise(fxRng_) * static_cast<float>(std::exp(-tau / 0.0012)) * 0.9f;  // the jaws: a click, bright and short
+    for (const Glug& gl : kGlugs) {
+      const double s = tau - gl.at * g.pitch;
+      if (s < 0 || s > 0.3) continue;
+      const double phase = kTwoPi * g.pitch * (gl.to * s + (gl.from - gl.to) * gl.rate * (1.0 - std::exp(-s / gl.rate)));
+      bite += static_cast<float>((std::sin(phase) + 0.1 * std::sin(2.0 * phase + 0.5)) * (1.0 - std::exp(-s / gl.attack)) * std::exp(-s / gl.decay) * gl.gain);
     }
   }
-  gulpLow_[0] += (gulp - gulpLow_[0]) * lowGulp_;
-  gulpLow_[1] += (gulpLow_[0] - gulpLow_[1]) * lowGulp_;
   if (place_[kGulp].on) {
-    place_[kGulp].v.add(gulpLow_[1] * 0.45f * stereoRef_, room_, nch);  // from the kraken's mouth
-    if (!gulping && std::fabs(gulpLow_[1]) < 1e-6f && std::fabs(gulpLow_[0]) < 1e-6f) place_[kGulp].on = false;
+    place_[kGulp].v.add(gate(SoundId::AquariumKrakenGulp) * bite * 0.7f * stereoRef_, room_, nch);  // from the kraken's mouth
+    if (!biting) place_[kGulp].on = false;
   }
 
-  // Hum and flow are the bed, one chain per speaker, with (in a room) the glints of tiny bubbles in
-  // every speaker. The kraken's growl is placed: noise per chain, weighted by how near each speaker
-  // is to the kraken. Bubbles, song and gulps are voices, each with its place.
+  // The bed is the glints of tiny bubbles, each speaker (or ear) with its own. Bubbles, song, growl and bites are voices, each with its place.
   for (int ch = 0; ch < chains_; ++ch) {
     if (!live(AmbientKind::Aquarium, ch)) continue;
-    Rng& r = chainRng(ch);
-    const float n = noise(r) * noiseScale_;
-    waterLow_[ch][0] += (n - waterLow_[ch][0]) * lowHum_;
-    waterLow_[ch][1] += (waterLow_[ch][0] - waterLow_[ch][1]) * lowHum_;
-    const float n2 = noise(r) * noiseScale_;
-    muffleLow_[ch] += (n2 - muffleLow_[ch]) * lowMuffle_;
-    if (ch < 2 || growl > 0) {  // (past the stereo pair, whose generator must advance as it always did, a silent layer is not computed)
-      const float n3 = noise(r) * noiseScale_;
-      deepLow_[ch][0] += (n3 - deepLow_[ch][0]) * lowDeep_;
-      deepLow_[ch][1] += (deepLow_[ch][0] - deepLow_[ch][1]) * lowDeep_;
-    }
-    if (growl > 0) voiceOut_[ch] += weight(kGrowl, ch) * deepLow_[ch][1] * 20.0f * growl * mixAq;
     float glint = 0;
-    if (room3d) {
-      Micro& m = micro_[ch];
-      if (m.env > 1e-4f) {
-        m.phase += m.inc;
-        m.inc *= 1.00012f;  // it climbs as it shrinks, like the bubbles do
-        glint = std::sin(m.phase) * m.env;
-        m.env *= m.decay;
-      } else if (microRng_[ch].uniform() < 1.5 * dt) {  // about one tiny bubble a second and a half in each speaker
-        m.env = static_cast<float>(microRng_[ch].range(0.008, 0.020)) * (1.0f - 0.25f * night_);
-        m.inc = static_cast<float>(kTwoPi * microRng_[ch].range(1500.0, 5000.0) / rate_);
-        m.decay = static_cast<float>(std::exp(-1.0 / (rate_ * microRng_[ch].range(0.008, 0.02))));
-        m.phase = 0;
-      }
+    Micro& m = micro_[ch];
+    if (m.env > 1e-4f) {
+      m.phase += m.inc;
+      m.inc *= 1.00012f;  // it climbs as it shrinks, like the bubbles do
+      glint = gate(SoundId::AquariumGlints) * std::sin(m.phase) * m.env;
+      m.env *= m.decay;
+    } else if (microRng_[ch].uniform() < 1.5 * dt) {  // about one tiny bubble a second and a half in each speaker
+      m.env = static_cast<float>(microRng_[ch].range(0.008, 0.020)) * (1.0f - 0.25f * night_);
+      m.inc = static_cast<float>(kTwoPi * microRng_[ch].range(1500.0, 5000.0) / rate_);
+      m.decay = static_cast<float>(std::exp(-1.0 / (rate_ * microRng_[ch].range(0.008, 0.02))));
+      m.phase = 0;
     }
-    out[ch] = waterLow_[ch][1] * 9.0f * 0.11f * swell + muffleLow_[ch] * 0.05f * swell + glint;
+    out[ch] = glint;
   }
   flushRoom(voiceOut_, mixAq);
 }
@@ -1128,6 +1325,13 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
   // The rush, the hiss and the rotor's chop are noise, one chain per speaker; the whine, the
   // thumps, the roars and the bubbles are voices of the stereo pair.
   const double chop = p.kind == AmbientKind::Desert ? std::pow(0.5 + 0.5 * std::sin(kTwoPi * 11.5 * t_), 2.2) : 0.0;
+  double blade = 0;
+  float rotorTone = 0;
+  if (p.kind == AmbientKind::Aquarium) {
+    rotorPhase_ += kTwoPi * 6.9 * dt;
+    blade = std::pow(0.5 + 0.5 * std::sin(rotorPhase_), 1.4);
+    rotorTone = static_cast<float>((std::sin(rotorPhase_ * 8.0) + 0.6 * std::sin(rotorPhase_ * 16.0 + 1.0) + 0.35 * std::sin(rotorPhase_ * 24.0 + 2.0)) * (0.55 + 0.45 * blade));
+  }
   for (int ch = 0; ch < chains_; ++ch) {
     if (!live(p.kind, ch)) continue;
     const float n = noise(chainRng(ch)) * noiseScale_;
@@ -1135,27 +1339,37 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
     menaceLow_[ch][1] += (menaceLow_[ch][0] - menaceLow_[ch][1]) * lowThump_;
     out[ch] = 0;
     switch (p.kind) {
-      case AmbientKind::Aquarium: {  // poison gas: a hiss that wells up, and glugging bubbles
+      case AmbientKind::Aquarium: {  // the submarine: gas leaking out in a low, muffled hiss, and the propeller's thrum under water
         menaceHigh_[ch] += (n - menaceHigh_[ch]) * lowHiss_;
-        menaceBus_[ch] += weight(kSub, ch) * (n - menaceHigh_[ch]) * 0.3f * level *  // the hiss comes from the submarine
+        hissLow_[ch] += (menaceHigh_[ch] - hissLow_[ch]) * lowHiss_;
+        menaceBus_[ch] += gate(SoundId::AquariumSubHiss) * weight(kSub, ch) * hissLow_[ch] * 1.6f * level *  // the hiss comes from the submarine
                           (0.7f + 0.3f * static_cast<float>(std::sin(kTwoPi * 0.7 * t_ + ch)));
+        // The propeller: cavitation noise below about 200 Hz that beats with the blades (three of them, 2.3 turns a second), and the machinery's
+        // hum on a shaft's harmonics, beating with them too.
+        menaceBus_[ch] += gate(SoundId::AquariumSubRotor) * weight(kSub, ch) * (menaceLow_[ch][1] * 2.4f * static_cast<float>(blade) + rotorTone * 0.05f) * level;
         break;
       }
-      case AmbientKind::Forest: {  // a flood: the deep roar of rushing water and the hiss of its surface
-        menaceHigh_[ch] += (n - menaceHigh_[ch]) * lowFloodTop_;
-        const float swell = 0.75f + 0.25f * static_cast<float>(std::sin(kTwoPi * 0.31 * t_ + 1.7 * ch));
-        menaceBus_[ch] += weight(kFlood, ch) * (menaceLow_[ch][1] * 3.2f + (n - menaceHigh_[ch]) * 0.06f + menaceHigh_[ch] * 0.28f) *
-                          0.55f * level * swell;  // the roar follows the front of the water
+      case AmbientKind::Forest: {  // a flood: the deep roar of rushing water, surging, and the gurgling and slapping of its turbulence above it
+        // (all of it below about 500 Hz: no hiss)
+        floodMid_[ch][0] += (n - floodMid_[ch][0]) * lowFloodMid_;
+        floodMid_[ch][1] += (floodMid_[ch][0] - floodMid_[ch][1]) * lowFloodMid_;
+        const double c = static_cast<double>(ch);
+        const float surge = 0.72f + 0.28f * static_cast<float>(std::sin(kTwoPi * 0.23 * t_ + 1.7 * c)) + 0.12f * static_cast<float>(std::sin(kTwoPi * 0.57 * t_ + 0.9 * c));
+        const float gurgle = std::clamp(0.3f + 0.7f * static_cast<float>(std::sin(kTwoPi * 3.1 * t_ + 2.1 * c + 1.4 * std::sin(kTwoPi * 0.4 * t_)) *
+                                                                         std::sin(kTwoPi * 5.3 * t_ + 1.3 * c + 1.0 * std::sin(kTwoPi * 0.9 * t_))), 0.0f, 1.0f);
+        const float band = floodMid_[ch][1] - menaceLow_[ch][1];  // about 190 to 480 Hz
+        menaceBus_[ch] += gate(SoundId::ForestFlood) * weight(kFlood, ch) * (menaceLow_[ch][1] * 3.2f * surge + band * 7.0f * gurgle) *
+                          0.42f * level;  // the roar follows the front of the water
         break;
       }
       case AmbientKind::Desert: {  // a helicopter: the chop of the rotor, placed at the helicopter
         menaceHigh_[ch] += (n - menaceHigh_[ch]) * lowChop_;
-        menaceBus_[ch] += weight(kChopper, ch) * (menaceHigh_[ch] * static_cast<float>(chop) * 1.9f +
+        menaceBus_[ch] += gate(SoundId::DesertHelicopter) * weight(kChopper, ch) * (menaceHigh_[ch] * static_cast<float>(chop) * 1.9f +
                                                   menaceLow_[ch][1] * 1.5f * static_cast<float>(chop)) * 0.7f * level;
         break;
       }
       case AmbientKind::Moon: {  // the big meteor: a rumble in the ground that swells as it nears
-        menaceBus_[ch] += weight(kMeteor, ch) * menaceLow_[ch][1] * 4.5f * level * level;  // from where the meteor is
+        menaceBus_[ch] += gate(SoundId::MoonBigMeteor) * weight(kMeteor, ch) * menaceLow_[ch][1] * 4.5f * level * level;  // from where the meteor is
         break;
       }
       default: break;
@@ -1163,17 +1377,60 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
   }
   if (p.kind == AmbientKind::Desert) {  // the whine over the chop: one voice from the helicopter
     menacePhase_[1] += kTwoPi * 390.0 * dt;
-    if (place_[kChopper].on) place_[kChopper].v.add(0.012f * static_cast<float>(std::sin(menacePhase_[1])) * 0.7f * level * stereoRef_, room_, nch);
+    if (place_[kChopper].on) place_[kChopper].v.add(gate(SoundId::DesertHelicopter) * 0.012f * static_cast<float>(std::sin(menacePhase_[1])) * 0.7f * level * stereoRef_, room_, nch);
   }
-  if (p.kind == AmbientKind::Aquarium && rng_.uniform() < 5.5 * level * dt) {  // bubbles of gas
-    const Emitter& sub = p.emitters[static_cast<int>(EmitterKey::Submarine)];
-    const Source leak = stageSource(sub.x, sub.y, 0.0f, 0.0f);  // the gas bubbles out of the submarine
-    bubble(0, static_cast<float>(rng_.range(230, 560)), 0.12f, static_cast<float>(rng_.range(0.05, 0.11)) * level,
-           sub.level > 0 ? &leak : nullptr);
+  if (p.kind == AmbientKind::Aquarium) {
+    // What goes on aboard now and then: a sonar ping, a creak of the hull, the clank of a valve and a pump.
+    if (mach_.next == 0) mach_.next = t_ + rng_.range(1.0, 3.0);
+    if (t_ >= mach_.next && t_ - mach_.at > mach_.dur) {
+      mach_.kind = mach_.sequence > 0 ? mach_.sequence - 1 : (rng_.chance(0.45) ? 0 : rng_.chance(0.55) ? 1 : 2);
+      mach_.at = t_;
+      mach_.hz = mach_.kind == 0 ? rng_.range(1400.0, 3200.0) : mach_.kind == 1 ? rng_.range(220.0, 520.0) : rng_.range(70.0, 110.0);
+      mach_.dur = mach_.kind == 0 ? 1.6 : mach_.kind == 1 ? rng_.range(0.6, 1.0) : 0.5;
+      creakRes_[0] = creakRes_[1] = 0;
+      mach_.next = t_ + rng_.range(3.0, 8.0) / std::max(0.4f, level);
+      if (mach_.sequence > 0) {  // an audition: all three, 2 s apart
+        mach_.sequence = mach_.sequence >= 3 ? 0 : mach_.sequence + 1;
+        mach_.next = mach_.sequence > 0 ? t_ + 2.0 : kNever;
+      } else {
+        holdIfOnce(SoundId::AquariumSubMachinery, mach_.next);
+      }
+    }
+    const double tau = t_ - mach_.at;
+    float m = 0;
+    if (tau >= 0 && tau <= mach_.dur) {
+      if (mach_.kind == 0) {  // a ping: a pure tone that rings out, and its echo off something far away
+        const double e = (1.0 - std::exp(-tau / 0.003)) * std::exp(-tau / 0.3) + (tau > 0.7 ? 0.3 * (1.0 - std::exp(-(tau - 0.7) / 0.01)) * std::exp(-(tau - 0.7) / 0.25) : 0.0);
+        m = static_cast<float>(std::sin(kTwoPi * mach_.hz * tau) * e * 0.5);
+      } else if (mach_.kind == 1) {  // a creak: the hull sticks and slips, a rough run of clicks of uneven strength that ring a low resonance, and the pitch sags
+        const double x = tau / mach_.dur;
+        const double rate = 30.0 + 20.0 * std::sin(3.14159265 * x);  // clicks a second
+        float click = 0;
+        if (fxRng_.uniform() < rate * dt) {
+          const float strength = static_cast<float>(fxRng_.range(0.3, 1.0));  // (drawn before the sign: the order of operands is not fixed)
+          click = strength * (fxRng_.chance(0.5) ? 1.0f : -1.0f);
+        }
+        const float fc = static_cast<float>(kTwoPi * mach_.hz * (1.0 - 0.3 * x) / rate_);
+        creakRes_[0] += fc * creakRes_[1];
+        creakRes_[1] += fc * (click * 6.0f - creakRes_[0] - 0.12f * creakRes_[1]);
+        m = creakRes_[1] * static_cast<float>(std::sin(3.14159265 * x)) * 0.25f;
+      } else {  // a clank: a dull thunk of metal on metal (noise through the muffling, and a low body), then a pump: two low thumps
+        const float cn = noise(fxRng_) * noiseScale_;
+        m = static_cast<float>(0.5 * std::exp(-tau / 0.03)) * cn + static_cast<float>(0.5 * std::sin(kTwoPi * mach_.hz * tau) * std::exp(-tau / 0.06));
+        for (int k = 0; k < 2; ++k) {
+          const double s = tau - 0.22 - 0.2 * k;
+          if (s > 0) m += static_cast<float>(0.5 * std::sin(kTwoPi * 62.0 * s) * std::exp(-s / 0.05));
+        }
+      }
+    }
+    machLow_ += (m - machLow_) * (mach_.kind == 0 ? 1.0f : lowMachinery_);  // (a ping is not muffled; the rest are, a little)
+    if (place_[kSub].on) place_[kSub].v.add(gate(SoundId::AquariumSubMachinery) * machLow_ * level * stereoRef_, room_, nch);
   }
   if (p.kind == AmbientKind::City && flames_ > 1e-3f) {
-    // The streams of fire: one steady, rushing roar (broad noise over a deep body), only unevenly
-    // swelling and with a few faint crackles. Nothing in it beats in time.
+    const float ripScale = 1.3f / (0.577f * std::sqrt(lowFlameRip_ / 2.0f));  // back to about unit spread (the filter has two stages)
+    // The streams of fire and plasma: a rushing roar (broad noise over a deep body) that is torn: the rush is chopped
+    // by an irregular ripping, about a hundred small tears a second, with a bright hiss of plasma on top that tears
+    // harder than the rest, and sharp crackles and zaps. Nothing in it beats in time.
     flameWander_ += (noise(rng_) - flameWander_) * static_cast<float>(1.0 - std::exp(-kTwoPi * 2.0 * dt));
     const float swell = 0.88f + 0.12f * std::clamp(flameWander_ * 45.0f, -1.0f, 1.0f);
     // The streams are placed at the monsters' fight: every chain plays its own noise, weighted by how
@@ -1187,9 +1444,13 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
       flameLo_[ch] += (n - flameLo_[ch]) * lowFlameBottom_;
       const float band = flameHi_[ch] - flameLo_[ch];  // the rush
       const float body = flameLo_[ch];                 // the deep roar under it
+      const float hiss = n - flameHi_[ch];             // the plasma's bright hiss above 2.8 kHz
+      flameRip_[ch][0] += (noise(r) * noiseScale_ - flameRip_[ch][0]) * lowFlameRip_;
+      flameRip_[ch][1] += (flameRip_[ch][0] - flameRip_[ch][1]) * lowFlameRip_;
+      const float rip = std::clamp(0.55f + 0.6f * flameRip_[ch][1] * ripScale, 0.0f, 1.8f);  // the tearing: uneven, 0 to 1.8
       float crackle = 0;
-      if (r.uniform() < 14.0 * dt) crackle = noise(r) * 0.18f;
-      menaceBus_[ch] += w * (band * 3.2f + body * 1.8f + crackle) * swell * 0.7f * flames_;
+      if (r.uniform() < 40.0 * dt) crackle = noise(r) * 0.25f;
+      menaceBus_[ch] += gate(SoundId::CityFlames) * w * (band * 3.2f * (0.3f + 0.7f * rip) + hiss * 0.25f * rip * rip + body * 1.0f + crackle) * swell * 0.7f * flames_;
     }
   }
   if (p.kind != AmbientKind::Mountains && p.kind != AmbientKind::City) return;
@@ -1202,30 +1463,90 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
   // The stamps are placed at the creature (the lizard, the yeti): the thump is one mono sound with a
   // bass send, the rumble under it noise per chain, weighted by how near each speaker is.
   const int body = big ? kTitan : kBeast;
-  if (place_[body].on) place_[body].v.add(thump * (big ? 0.36f : 0.38f) * level * stereoRef_, room_, nch);
+  const SoundId steps = big ? SoundId::CityMonsterSteps : SoundId::MountainsYetiSteps;
+  if (place_[body].on) place_[body].v.add(gate(steps) * thump * (big ? 0.36f : 0.38f) * level * stereoRef_, room_, nch);
   for (int ch = 0; ch < chains_; ++ch) {
     const float w = weight(body, ch);
-    if (w >= 1e-3f && live(p.kind, ch)) menaceBus_[ch] += w * menaceLow_[ch][1] * stampRumble;
+    if (w >= 1e-3f && live(p.kind, ch)) menaceBus_[ch] += gate(steps) * w * menaceLow_[ch][1] * stampRumble;
   }
   if (nextMenaceRoar_ == 0) nextMenaceRoar_ = t_ + rng_.range(0.5, 1.5);
   if (t_ >= nextMenaceRoar_) {
     menaceRoarStart_ = t_;
-    menaceRoarDur_ = rng_.range(1.3, 2.0);
+    menaceRoarDur_ = big ? rng_.range(1.3, 2.0) : rng_.range(0.7, 1.1);  // (the yeti shouts: short)
     menaceRoarVoice_ = big && wingedNear_ > 0.5f ? (menaceRoarVoice_ + 1) % 2 : 0;  // the screech needs the winged one alive
     nextMenaceRoar_ = t_ + menaceRoarDur_ + rng_.range(2.0, 4.5);
+    if (roarsLeft_ > 0 && --roarsLeft_ == 0) nextMenaceRoar_ = kNever;
   }
   const double rt = t_ - menaceRoarStart_;
-  if (rt >= 0 && rt < menaceRoarDur_) {
-    const double u = rt / menaceRoarDur_;
-    const double env = std::min(1.0, rt / 0.15) * std::min(1.0, (menaceRoarDur_ - rt) / 0.5);
-    // The yeti and the lizard bellow low; the winged monster screeches high.
-    const double hz = menaceRoarVoice_ == 1 ? 520.0 + 380.0 * std::sin(3.14159265 * u) : (big ? 58.0 : 96.0) + 50.0 * std::sin(3.14159265 * std::pow(u, 0.8));
-    menacePhase_[0] += kTwoPi * hz * dt;
-    const double tone = std::tanh(2.2 * std::sin(menacePhase_[0]) + 1.1 * std::sin(2 * menacePhase_[0] + 0.5) + 0.5 * std::sin(3 * menacePhase_[0] + 1.0));
-    const float roar = static_cast<float>(tone * env * (1.0 + 0.35 * std::sin(kTwoPi * 19.0 * t_))) * level * (menaceRoarVoice_ == 1 ? 0.09f * wingedNear_ : 0.14f);
+  // The city's voices fade away after the breath they are given (a decaying tail); the yeti's stops with it.
+  const bool screech = menaceRoarVoice_ == 1;
+  const double tail = big ? (screech ? 1.0 : 1.5) : 0.0;
+  if (rt >= 0 && rt < menaceRoarDur_ + tail) {
+    const double u = std::min(1.0, rt / menaceRoarDur_);
+    const double held = 0.55 * menaceRoarDur_;  // the city's voices hold until here and then die away
+    const double fade = rt < held ? 1.0 : std::exp(-(rt - held) * (screech ? 3.2 : 2.0));
+    float roar = 0;
+    if (screech) {
+      // The winged monster's scream: a shrill, torn cry that climbs fast (to about 2.8 kHz), shivers (a vibrato of 38 times a second, a
+      // jitter in the pitch), is frequency-modulated by an inharmonic partner so that it is harsh, not sung, and has the hiss of
+      // its breath in it; in its decay it drops away in pitch like a shriek that is cut short.
+      const double rise = 1.0 - std::exp(-rt * 7.0);
+      double hz = 1000.0 + 1300.0 * rise * (1.0 - 0.3 * u);
+      if (rt > held) hz *= std::exp(-0.7 * (rt - held));
+      screechJitter_ += (noise(rng_) - screechJitter_) * 0.02f;
+      hz *= (1.0 + 0.045 * std::sin(kTwoPi * 38.0 * rt) + 1.0 * screechJitter_);
+      menacePhase_[0] += kTwoPi * hz * dt;
+      menaceMod_ += kTwoPi * hz * 1.414 * dt;
+      const double index = 0.5 + 1.0 * fade;
+      screechTone_ += (static_cast<float>(std::tanh(2.0 * std::sin(menacePhase_[0] + index * std::sin(menaceMod_)))) - screechTone_) * 0.35f;  // (the top is taken off: it is a cry, not a buzz)
+      const double tone = screechTone_;
+      const float nn = noise(rng_);
+      screechHiss_ += (nn - screechHiss_) * 0.3f;
+      const double hiss = nn - screechHiss_;  // the bright part of white noise
+      const double rough = 1.0 + 0.5 * std::sin(kTwoPi * 83.0 * rt);
+      const double attack = std::min(1.0, rt / 0.03);
+      roar = static_cast<float>((tone * rough * 1.1 + hiss * 0.07) * attack * fade) * level * 0.12f * wingedNear_;
+    } else if (!big) {
+      // The yeti's shout: abrupt, loud and voiced, a huge creature's "HAAH!" in rage: it starts at once and falls fast (125 Hz to 62 Hz
+      // in about a second), its twelve lowest harmonics are weighted by two deep vowel formants at 450 and 800 Hz, and it is hoarse (a
+      // jitter in the pitch, a shiver of 7 times a second and the breath of noise in it). It is struck at once and dies away at once.
+      screechJitter_ += (noise(rng_) - screechJitter_) * 0.02f;
+      double hz = 62.0 + 63.0 * std::exp(-rt / 0.3);
+      hz *= 1.0 + 0.03 * std::sin(kTwoPi * 7.0 * rt) + 0.8 * screechJitter_;
+      menacePhase_[0] += kTwoPi * hz * dt;
+      double voiced = 0;
+      for (int k = 1; k <= 12; ++k) {
+        const double f = k * hz;
+        const double formant = 1.0 + 2.5 * std::exp(-std::pow((f - 450.0) / 180.0, 2.0)) + 1.5 * std::exp(-std::pow((f - 800.0) / 200.0, 2.0));
+        voiced += formant / std::pow(k, 0.5) * std::sin(k * menacePhase_[0] + 0.7 * k);
+      }
+      const float nn = noise(rng_);
+      screechHiss_ += (nn - screechHiss_) * 0.3f;  // (the bright part of the noise: the breath)
+      const double env = (1.0 - std::exp(-rt / 0.02)) * std::exp(-rt / 0.45) * std::min(1.0, (menaceRoarDur_ - rt) / 0.15);
+      roar = static_cast<float>((std::tanh(0.4 * voiced) + 0.5 * (nn - screechHiss_) * 0.12) * env) * level * 0.17f;
+    } else {
+      // The roars of the yeti and the lizard follow the recording of sandworm sounds: a deep, rough tone that wanders a little, with strong
+      // harmonics and an uneven tremble of 18 to 34 times a second, over a growl of noise. The lizard's is lower and dies away slowly.
+      double hz = (big ? 34.0 : 96.0) + (big ? 52.0 : 50.0) * std::sin(3.14159265 * std::pow(u, 0.8));
+      if (big && rt > held) hz *= std::exp(-0.25 * (rt - held));
+      menacePhase_[0] += kTwoPi * hz * (1.0 + 0.04 * std::sin(kTwoPi * 0.7 * rt)) * dt;
+      menaceTrem_ += kTwoPi * (26.0 + 8.0 * std::sin(kTwoPi * 0.9 * rt)) * dt;
+      const double tone = std::tanh(2.2 * std::sin(menacePhase_[0]) + 1.3 * std::sin(2 * menacePhase_[0] + 0.5) + 0.8 * std::sin(3 * menacePhase_[0] + 1.0) +
+                                    0.5 * std::sin(4 * menacePhase_[0] + 1.7));
+      const double env = std::min(1.0, rt / 0.15) * (big ? fade : std::min(1.0, (menaceRoarDur_ - rt) / 0.5));
+      const double trem = 1.0 + 0.3 * std::sin(menaceTrem_);
+      roar = static_cast<float>(tone * env * trem) * level * 0.13f;
+      if (big) {  // the grit of the throat: noise under 300 Hz that shakes with the tremble
+        const float gn = noise(rng_) * noiseScale_;
+        roarGrit_[0] += (gn - roarGrit_[0]) * roarGritCoef_;
+        roarGrit_[1] += (roarGrit_[0] - roarGrit_[1]) * roarGritCoef_;
+        roar += roarGrit_[1] * static_cast<float>(env * (0.6 + 0.4 * std::sin(menaceTrem_))) * level * 1.2f;
+      }
+    }
     // The lizard and the yeti bellow from where they stand, the winged monster screeches from where it flies.
-    const int id = big ? (menaceRoarVoice_ == 1 ? kWinged : kTitan) : kBeast;
-    if (place_[id].on) place_[id].v.add(roar * stereoRef_, room_, nch);
+    const int id = big ? (screech ? kWinged : kTitan) : kBeast;
+    const SoundId voice = !big ? SoundId::MountainsYetiRoar : screech ? SoundId::CityScreech : SoundId::CityMonsterRoar;
+    if (place_[id].on) place_[id].v.add(gate(voice) * roar * stereoRef_, room_, nch);
   }
 }
 
@@ -1233,15 +1554,14 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
   const float kPresence = coeff(0.6f), kRain = coeff(1.5f), kNight = coeff(3.0f), kVolume = coeff(0.05f), kStorm = coeff(2.0f), kSlide = coeff(0.4f), kFast = coeff(12.0f);
   const float lowRoll = coeff(1.0f / 0.35f / 6.28f);
   const float rollScale = 1.0f / (0.577f * std::sqrt(lowRoll / 2.0f));
-  const float lowRain = coeff(1.0f / 2500.0f / 6.28f);
-  const float lowCrack = coeff(1.0f / 1800.0f / 6.28f), lowRumble = coeff(1.0f / 140.0f / 6.28f);
+  const float lowRain = coeff(1.0f / 2500.0f / 6.28f), lowRainBody = coeff(1.0f / 1200.0f / 6.28f), lowRainPatter = coeff(1.0f / 900.0f / 6.28f);
+  const float lowCrack = coeff(1.0f / 4500.0f / 6.28f), lowTear = coeff(1.0f / 400.0f / 6.28f), lowRumble = coeff(1.0f / 140.0f / 6.28f);
+  const float lowSnap = coeff(1.0f / 200.0f / 6.28f);
+  const float humF = 2.0f * std::sin(3.14159265f * 95.0f / static_cast<float>(rate_));  // the calm wind's hum: a soft resonance at about 95 Hz
   const int channels = layout_.channels();
   const float bassNorm = 1.0f / std::sqrt(static_cast<float>(chains_));
   const float kRoute = coeff(spatial::kSmoothingSeconds);
   const double dt = 1.0 / rate_;
-  const float snapHz = std::min(2400.0f, static_cast<float>(rate_) / 7.0f);  // keeps the filter stable
-  const float snapF = 2.0f * std::sin(3.14159265f * snapHz / static_cast<float>(rate_));
-  constexpr float kSnapDamp = 0.35f;  // 1/Q: rings for a few milliseconds
   const float lowWander = coeff(1.0f / 0.45f / 6.28f);
   const float wanderScale = 1.0f / (0.577f * std::sqrt(lowWander / 2.0f));  // back to unit spread
 
@@ -1312,23 +1632,54 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     const bool forestOn = mix_[static_cast<int>(AmbientKind::Forest)] > 1e-3f;
     // Soft wind in the trees is low-passed noise that swells with the gusts. A gust lifts the
     // pitch a little; in a storm the wind is deeper and stronger.
-    float lowWind = 0, windGain = 0;
+    // In calm weather the wind is a very soft, muffled hum and hiss: lower and quieter the calmer it is. A storm's
+    // wind is as it was.
+    const float calm = 1.0f - std::min(1.0f, rain_);
+    float lowWind = 0, windGain = 0, humGain = 0;
     if (forestOn) {
-      const float cutoffHz = (230.0f + 230.0f * gust) * (1.0f - 0.35f * rain_);
+      const float cutoffHz = (230.0f + 230.0f * gust) * (1.0f - 0.35f * rain_) * (1.0f - 0.45f * calm);
       lowWind = 1.0f - std::exp(-6.2831853f * cutoffHz / static_cast<float>(rate_));
-      windGain = (0.3f + 0.9f * gust * gust) * (1.0f + 2.0f * rain_) * 0.10f;
+      windGain = (0.45f + 0.4f * gust) * (1.0f + 2.0f * rain_) * 0.065f * (1.0f - 0.35f * calm);
+      humGain = calm * (0.4f + 0.6f * gust) * 0.05f;
     }
-    float crackParts[2], rumbleParts[2], snapEnv;
+    float crackParts[2], tearParts[2], rumbleParts[2], snapEnv;
     bool strikeLive;
-    thunderLevels(crackParts, rumbleParts, snapEnv, strikeLive);
+    float snapAge, farAge;
+    thunderLevels(crackParts, tearParts, rumbleParts, snapEnv, snapAge, farAge, strikeLive);
     // A storm on its way: a soft rolling rumble that grows as it nears, and far-off claps now
     // and then, well before the first strike.
-    // The crack: lightning snaps as a quick series of sharp clicks (the same for both ears, so
-    // it sits in the middle) that thin out within a fraction of a second. Each click rings a
-    // short resonance, which makes it a bright crack and not a hiss.
-    float click = 0;
-    if (snapEnv > 1e-3f && rng_.uniform() < std::min(1.0, 700.0 * snapEnv * dt)) {
-      click = static_cast<float>(rng_.range(0.5, 1.0)) * (rng_.chance(0.5) ? 1.0f : -1.0f);
+    // The crack: lightning snaps with no run-up, as bright noise (the same for both ears, so it sits in the
+    // middle) that is cut off within a few milliseconds and tears on in a few sharp sub-bursts.
+    float snapNoise = 0;
+    if (snapEnv > 1e-3f) {
+      // Pink noise (as much power in every octave, as in the recording) from 200 Hz up, and a low-pass that sinks as the strike ages: the high end fades first.
+      const float w = noise(rng_);
+      snapPink_[0] = 0.99765f * snapPink_[0] + w * 0.0990460f;
+      snapPink_[1] = 0.96300f * snapPink_[1] + w * 0.2965164f;
+      snapPink_[2] = 0.57000f * snapPink_[2] + w * 1.0526913f;
+      const float pink = snapPink_[0] + snapPink_[1] + snapPink_[2] + w * 0.1848f;
+      snapLow_ += (pink - snapLow_) * lowSnap;
+      const float cutoff = std::max(450.0f, 10000.0f * std::exp(-1.4f * std::max(0.0f, snapAge - 0.5f)));
+      const float kTop = 1.0f - std::exp(-6.2831853f * cutoff / static_cast<float>(rate_));
+      snapTop_[0] += (pink - snapLow_ - snapTop_[0]) * kTop;
+      snapTop_[1] += (snapTop_[0] - snapTop_[1]) * kTop;
+      snapNoise = snapTop_[1] * 0.65f;
+    }
+    // The far claps' crack is the same pink noise, darker (the high end is gone before it gets here) and
+    // sinking faster.
+    float farNoise = 0;
+    if (crackParts[1] > 1e-3f) {
+      const float w = noise(rng_);
+      farPink_[0] = 0.99765f * farPink_[0] + w * 0.0990460f;
+      farPink_[1] = 0.96300f * farPink_[1] + w * 0.2965164f;
+      farPink_[2] = 0.57000f * farPink_[2] + w * 1.0526913f;
+      const float pink = farPink_[0] + farPink_[1] + farPink_[2] + w * 0.1848f;
+      farSnapLow_ += (pink - farSnapLow_) * lowSnap;
+      const float cutoff = std::max(300.0f, 3500.0f * std::exp(-1.4f * std::max(0.0f, farAge - 0.3f)));
+      const float kTop = 1.0f - std::exp(-6.2831853f * cutoff / static_cast<float>(rate_));
+      farSnapTop_[0] += (pink - farSnapLow_ - farSnapTop_[0]) * kTop;
+      farSnapTop_[1] += (farSnapTop_[0] - farSnapTop_[1]) * kTop;
+      farNoise = farSnapTop_[1] * 0.65f;
     }
     approach(roll_, noise(rng_) * rollScale, lowRoll);
     if (storm_ > 0.04f && p.kind == AmbientKind::Forest) {
@@ -1337,24 +1688,28 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
       if (t_ >= nextFarClap_) {
         clap(0.0, 0.2 + 0.4 * storm_);
         nextFarClap_ = t_ + rng_.range(7.0, 16.0) * (1.4 - storm_);
+        holdIfOnce(SoundId::ForestFarThunder, nextFarClap_);
       }
     } else {
       nextFarClap_ = 0;
     }
-    const float crackEnv = crackParts[0] + crackParts[1], rumbleEnv = rumbleParts[0] + rumbleParts[1];
+    const float crackEnv = crackParts[0] + crackParts[1] + tearParts[0] + tearParts[1], rumbleEnv = rumbleParts[0] + rumbleParts[1];
     // Crickets: three of them. A stereo pair hears them in both ears; in a room each is a voice at its own place.
     const bool room3d = layout_.channels() > 2;
     const float crickets[3] = {forestOn ? cricket(t_, 2.3, 34, 4200) : 0.0f, forestOn ? 0.8f * cricket(t_ + 0.4, 1.9, 29, 4650) : 0.0f,
                                forestOn ? 0.6f * cricket(t_ + 0.9, 2.9, 31, 3900) : 0.0f};
-    const float chirps = !forestOn ? 0.0f : night_ * 0.035f * (crickets[0] + crickets[1] + crickets[2]);
+    const float chirps = !forestOn ? 0.0f : gate(SoundId::ForestCrickets) * night_ * 0.035f * (crickets[0] + crickets[1] + crickets[2]);
 
     // Nibbles at food: each one a little blip (the very first value seen is the starting point).
     if (!nibblesSynced_) { seenNibbles_ = p.nibbles; nibblesSynced_ = true; }
     if (p.nibbles != seenNibbles_) {
       if (p.nibbles > seenNibbles_ && p.kind == AmbientKind::Aquarium) {
         for (unsigned n = 0; n < std::min(p.nibbles - seenNibbles_, 4u); ++n) {
-          bubble(rng_.range(0.0, 0.25), static_cast<float>(rng_.range(900, 1500)), 0.05f,
-                 static_cast<float>(rng_.range(0.15, 0.22)), nibbleFresh_ ? &nibbleAt_ : nullptr);  // at the fish's mouth
+          // (the draws are made one after the other: the arguments of a call are evaluated in no fixed order)
+          const double delay = rng_.range(0.0, 0.25);
+          const float hz = static_cast<float>(rng_.range(900, 1500));
+          const float gain = static_cast<float>(rng_.range(0.15, 0.22));
+          bubble(SoundId::AquariumNibble, delay, hz, 0.05f, gain, nibbleFresh_ ? &nibbleAt_ : nullptr);  // at the fish's mouth
         }
         nibbleFresh_ = false;
       }
@@ -1373,12 +1728,12 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
           pl.src = crushAt_;
           pl.v.setTarget(layout_, forLayout(pl.src), true);
           pl.on = true;
-          c.bites = rng_.rangeInt(6, Crunch::kBites);
+          c.bites = rng_.rangeInt(4, 6);
           float at = static_cast<float>(rng_.range(0.0, 0.05));
-          for (int b = 0; b < c.bites; ++b) {  // irregular chewing that eases off
+          for (int b = 0; b < c.bites; ++b) {  // irregular chomps that ease off, a few tenths of a second apart
             c.bite[b] = at;
-            c.force[b] = static_cast<float>(rng_.range(0.55, 1.0)) * (1.0f - 0.5f * b / c.bites);
-            at += static_cast<float>(rng_.range(0.07, 0.13));
+            c.force[b] = static_cast<float>(rng_.range(0.55, 1.0)) * (1.0f - 0.55f * b / c.bites);
+            at += static_cast<float>(rng_.range(0.2, 0.4));
           }
         }
       }
@@ -1453,14 +1808,30 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     stepPlaces();
     float menaceOut[kMaxChannels];
     menaceSample(p, menaceOut);
-    for (int i = 0; i < 4; ++i) {  // a sharp crack that dies away at once, over a short thump, from where the shot was fired
-      const Shot& s = shotVoices_[i];
+    // A rifle shot is the lightning's crack and nothing of its roar: the tick and the burst of bright pink noise that opens a
+    // strike, over in a few hundredths of a second, with no body and no tail, from where the shot was fired.
+    float shotEnv[4] = {};
+    float shotSum = 0;
+    for (int shot = 0; shot < 4; ++shot) {
+      const Shot& s = shotVoices_[shot];
       const double tau = t_ - s.start;
-      if (tau > 0.4) place_[kShot0 + i].on = false;
-      if (tau < 0 || tau > 0.4) continue;
-      const float crack = noise(rng_) * static_cast<float>(std::exp(-tau / 0.012)) * 0.34f;
-      const float thump = static_cast<float>(std::sin(kTwoPi * 150.0 * tau) * std::exp(-tau / 0.05)) * 0.22f;
-      if (place_[kShot0 + i].on) place_[kShot0 + i].v.add((crack + thump) * 0.7f * stereoRef_, room_, layout_.channels());
+      if (tau > 0.3) place_[kShot0 + shot].on = false;
+      if (tau < 0 || tau > 0.3) continue;
+      const double tick = 0.9 * (1 - std::exp(-tau / 0.0002)) * std::exp(-tau / 0.003);
+      const double burst = tau < 0.002 ? 0.0 : 0.55 * (1 - std::exp(-(tau - 0.002) / 0.002)) * std::exp(-(tau - 0.002) / 0.016);
+      shotEnv[shot] = static_cast<float>(tick + burst);
+      shotSum += shotEnv[shot];
+    }
+    if (shotSum > 1e-4f) {
+      const float w = noise(rng_);
+      shotPink_[0] = 0.99765f * shotPink_[0] + w * 0.0990460f;
+      shotPink_[1] = 0.96300f * shotPink_[1] + w * 0.2965164f;
+      shotPink_[2] = 0.57000f * shotPink_[2] + w * 1.0526913f;
+      const float pink = shotPink_[0] + shotPink_[1] + shotPink_[2] + w * 0.1848f;
+      shotLow_ += (pink - shotLow_) * lowSnap;
+      const float crack = (pink - shotLow_) * 0.65f;
+      for (int shot = 0; shot < 4; ++shot)
+        if (shotEnv[shot] > 0 && place_[kShot0 + shot].on) place_[kShot0 + shot].v.add(gate(SoundId::DesertShot) * crack * shotEnv[shot] * 0.35f * stereoRef_, room_, layout_.channels());
     }
     flushRoom(menaceBus_, 1.0f);
     float aq[kMaxChannels], desert[kMaxChannels], moon[kMaxChannels], mountains[kMaxChannels], city[kMaxChannels];
@@ -1488,20 +1859,15 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
       } else if (!farLive) {
         place_[kCloud].on = false;
       }
-      if (snapEnv > 1e-3f) {
-        snapLow_[0] += snapF * snapBand_[0];
-        const float high = click * 9.0f - snapLow_[0] - kSnapDamp * snapBand_[0];
-        snapBand_[0] += snapF * high;
-        if (place_[kThunder].on) place_[kThunder].v.add(snapBand_[0] * snapEnv * stereoRef_, room_, nch);
-      }
+      if (snapEnv > 1e-3f && place_[kThunder].on) place_[kThunder].v.add(gate(SoundId::ForestStrike) * snapNoise * snapEnv * 0.9f * stereoRef_, room_, nch);
       const bool singing = room3d && night_ > 1e-3f;
-      for (int i = 0; i < 3; ++i) {
-        Place& pl = place_[kCricket0 + i];
+      for (int cricket = 0; cricket < 3; ++cricket) {
+        Place& pl = place_[kCricket0 + cricket];
         if (pl.on != singing) {
           pl.on = singing;
           if (singing) pl.v.setTarget(layout_, forLayout(pl.src), true);
         }
-        if (singing) pl.v.add(night_ * 0.035f * crickets[i] * stereoRef_, room_, nch);
+        if (singing) pl.v.add(gate(SoundId::ForestCrickets) * night_ * 0.035f * crickets[cricket] * stereoRef_, room_, nch);
       }
       flushRoom(voiceOut_, mix_[static_cast<int>(AmbientKind::Forest)]);
     }
@@ -1517,25 +1883,39 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
         const float wn = noise(r) * noiseScale_;
         windLow_[ch][0] += (wn - windLow_[ch][0]) * lowWind;
         windLow_[ch][1] += (windLow_[ch][0] - windLow_[ch][1]) * lowWind;
-        const float wind = windLow_[ch][1] * 9.0f * windGain;
+        windHum_[ch][0] += humF * windHum_[ch][1];  // a resonator on the same noise: a faint hum in the low end
+        windHum_[ch][1] += humF * (wn - windHum_[ch][0] - 0.2f * windHum_[ch][1]);
+        const float wind = gate(SoundId::ForestWind) * (windLow_[ch][1] * 9.0f * windGain + windHum_[ch][1] * humGain);
 
-        // Rain: the hiss is noise with its low end removed, plus a quiet rumble beneath it.
+        // Rain on leaves: a soft, low-passed body, a patter of single drops (the peaks of the noise, cubed) and
+        // only a trace of the hiss above.
         const float n = noise(r) * noiseScale_;
         rainLow_[ch] += (n - rainLow_[ch]) * lowRain;
-        const float rain = ((n - rainLow_[ch]) * 0.30f + rainLow_[ch] * 0.9f) * rain_ * rainShape_[ch];
+        rainMid_[ch][0] += (n - rainMid_[ch][0]) * lowRainBody;
+        rainMid_[ch][1] += (rainMid_[ch][0] - rainMid_[ch][1]) * lowRainBody;
+        rainPatter_[ch][0] += (n * n * n * 3.0f - rainPatter_[ch][0]) * lowRainPatter;
+        rainPatter_[ch][1] += (rainPatter_[ch][0] - rainPatter_[ch][1]) * lowRainPatter;
+        const float rain = gate(SoundId::ForestRain) * (rainMid_[ch][1] * 0.28f + rainPatter_[ch][1] * 0.25f + (n - rainLow_[ch]) * 0.003f) * rain_ * rainShape_[ch];
 
         // Thunder: a brief crack of mid-high noise, then deep rumbling noise.
         float thunder = 0;
         if (crackEnv > 1e-4f || rumbleEnv > 1e-4f) {
           const float tn = noise(r) * noiseScale_;
           crackLow_[ch] += (tn - crackLow_[ch]) * lowCrack;
+          tearLow_[ch] += (tn - tearLow_[ch]) * lowTear;
           rumbleLow_[ch][0] += (tn - rumbleLow_[ch][0]) * lowRumble;
           rumbleLow_[ch][1] += (rumbleLow_[ch][0] - rumbleLow_[ch][1]) * lowRumble;
           // A strike's crack is heard where it struck and the far claps where the storm is; the strikes' rumble
           // rolls all round (it is a bed).
           const float wStorm = weight(kCloud, ch);
-          thunder += crackLow_[ch] * (weight(kThunder, ch) * crackParts[0] + wStorm * crackParts[1]) * 0.85f +
-                     rumbleLow_[ch][1] * (rumbleParts[0] + wStorm * rumbleParts[1]) * 17.0f;
+          const float strikeRumble = gate(SoundId::ForestStrikeRumble) * rumbleParts[0] * 0.45f;  // (it sits under the strike's roar)
+          // The crackle between the crack and the rumble: noise from about 400 Hz to 4 kHz that is bright first and sparse
+          // later. A strike's is heard where it struck (it is the start of the strike's rumble), a far clap's is softer
+          // and where the storm is.
+          const float crackle = (crackLow_[ch] - tearLow_[ch]) * (gate(SoundId::ForestStrikeRumble) * weight(kThunder, ch) * tearParts[0] * 0.5f + 0.35f * gate(SoundId::ForestFarThunder) * wStorm * tearParts[1]) * 1.6f;
+          thunder += crackLow_[ch] * gate(SoundId::ForestStrike) * weight(kThunder, ch) * crackParts[0] * 0.85f +
+                     farNoise * gate(SoundId::ForestFarThunder) * wStorm * crackParts[1] * 0.5f +
+                     rumbleLow_[ch][1] * (strikeRumble + gate(SoundId::ForestFarThunder) * wStorm * rumbleParts[1] * 0.4f) * 17.0f + crackle;
         }
         forest = wind + rain + thunder + (ch < 2 && !room3d ? chirps * (ch ? 0.9f : 1.0f) : 0.0f);  // (in a room the crickets are placed)
       } else if (ch < 2) {

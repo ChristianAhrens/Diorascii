@@ -152,6 +152,7 @@ checked by measuring what plays on every channel.
 | `--seed N` | the same landscape and the same course of events every time |
 | `--assets DIR` | add or replace sprites and scenes from a directory (see the README's *Extending* sections) |
 | `--version`, `--help` | print the version, or the list of options |
+| `--list-sounds`, `--sound LIST` | for sound design: print every synthesized sound, or play the named ones once and exit (`--help` lists the options that go with it; details in the README) |
 
 Examples:
 
@@ -163,7 +164,8 @@ Examples:
 
 For a quick look, for scripts, or to copy a scene into a text file or a chat, Diorascii can render a scene without
 a terminal and print it as plain text. `--dump N` runs the scene for N steps (20 steps are one second) and prints
-the last picture; `--size WxH` sets its size.
+the last picture; `--size WxH` sets its size in characters (two positive whole numbers, for example `78x20`;
+anything else is an error).
 
     diorascii --dump 300 --seed 3 --scene aquarium --size 78x20
 

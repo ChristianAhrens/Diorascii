@@ -143,6 +143,9 @@ unknown). Pick one holder line and use it in LICENSE, CPack and the About/credit
 ## F-15 Engineering hygiene gaps (L)
 No sanitizer/UBSan preset or job, no clang-tidy (considered from the Python port's CI, never
 adopted), no code-coverage or Doxygen-warning gate. CI covers build + tests + a dependency print.
+Warnings are not errors (no `-Werror` / `/WX`), so CI stays green with warnings: on 2026-12-07 the MSVC
+build had five (C4456 in `ambience.cpp`, C4996 for `localtime`, `sscanf`, `fopen`), now fixed. Making
+warnings errors in CI is the owner's decision.
 
 ## F-16 Documentation drift (L)
 The sprite/scene reference lives only in the root README (about 430 lines) and is hand-maintained
@@ -207,7 +210,9 @@ the conventions. **Options:** one shared header with an atomic mirror of `Ambien
 backends, or a compile-time check on the field count.
 
 ## F-20 Real-time mode (L)
-`dio::localClockHour()` uses `std::localtime` (not thread safe; called from the main thread only). Not
+**Thread safety resolved 2026-12-07:** `dio::localClockHour()` now converts with `localtime_s` (Windows) or
+`localtime_r` (elsewhere) into its own `std::tm` instead of `std::localtime` (which was not thread safe and
+raised MSVC warning C4996). The `localtime_r` branch was **not compiled** here (Windows only). Not
 verified: other time zones, daylight-saving changes, the tvOS build calling `setClockHour`, a host clock
 set wrongly. The mode ignores `dayLength` and the scene's `start-hour`. No seasonal sunrise or sunset
 (owner: not for now).
@@ -314,3 +319,28 @@ the README and the source, not tried on each platform. (6) The "pictures" are pl
 of the menu, the info line, the styles or the Linux console; the owner may replace them. (7) Until a release with the
 new asset names is tagged, the manual's Linux links for 1.3.0 point at `...-Linux-x64.*` files that only exist from the
 next release. (8) The README Usage section and the manual overlap on purpose; they can drift (adds to F-16).
+
+## F-28 Sound audition: what is unverified (M)
+
+Added 2026-12-07 with `--list-sounds` and `--sound`. Checked on a Mac (Apple silicon) by tests and measured levels: normal
+playback bit for bit unchanged, each sound alone audible, both backends rendering the selection (miniaudio built by hand there),
+a tvOS compile check of the Apple backend. **Not verified:** (1) by ear, whether each sound on its own is what its name says and
+whether grouping and default lengths suit tuning; (2) playback on Linux and Windows; (3) tvOS hardware (the tool is in the
+terminal program only; the changed backend is shared); (4) behaviour when the output device changes during a playback. The
+triggers of `aquarium.bubbles` and `mountains.avalanche-crack` have no test of their own. The new tests roughly doubled the
+test time (release about 15 s to 30 s, debug about 130 s).
+
+**Forest sounds retuned, 2026-12-23 (branch `feature/soundTuning`).** Only measured with an analysis harness (octave bands, centroid, attack,
+decay), **not heard by me**: whether the new wind is "muffled humming", the crack sounds like lightning and the flood like a flood is the owner's call.
+The golden tables were re-baselined on purpose (rain, wind, thunder, flood). The old tolerance note that the storm wind is "perfect" now covers the wind only.
+
+**Aquarium sounds retuned, 2026-12-23.** Also only measured, **not heard**: whether the whale phrase sounds like a whale (the research gave the structure of humpback songs,
+not a recipe), whether the growl is lion-like, the bite fang-like, and the submarine's rotor, ping and creak submarine-like. The sub-machinery numbers (ping 1.4-3.2 kHz,
+creak 160-320 Hz, clank 330-480 Hz, 6.9 Hz blade rate) are mine. **Third round 2026-12-24:** the strike, whale and gulp were rebuilt from the owner's recordings (measured, still not heard by me; see conventions). **Decision made on the owner's tentative suggestion:** `aquarium.water` was removed (not just quieted); say if it
+should come back as a very faint bed. The glints are the only bed now and are as loud as before (peak 0.015): they may need raising.
+
+**Order of random draws, 2026-12-30.** The Linux CI failed the scene-change golden (`ch 0 second 11`, the aquarium after the forest) on the branch `feature/soundTuning`. Probable cause (not
+reproduced: there is no GCC here): calls and products with several `Rng` draws in one expression (the aquarium's bubbles and nibbles, the sign of a click) were evaluated in a different order by GCC
+than by clang, so the generator ran differently. In `ambience.cpp` they now draw into named locals in the order clang used, so the macOS tables are unchanged. The same pattern in
+`world.cpp`, `city.cpp` and `disasters.cpp` (`spawnEffect(..., rng_.range(), ..., rng_.range())`, 27 places) gave a different picture of the same seed on each compiler; fixed likewise, and 144
+`--dump` runs (six scenes, seeds, actions and rare events) are bit for bit unchanged on macOS. The CI result of the fix is the owner's to confirm.

@@ -34,6 +34,8 @@ for the OS renderers; this document is about the app's own objects leaving the p
 
 ## 2. What already helps
 
+- (Added 2026-12-07) Every sound has a stable id and a kind (`core/sounds.h`, see [sound-audition.md](sound-audition.md)), and each contribution is gated by it where it leaves synthesis
+  (`gate(id)` in `ambience.cpp`). Those places are where stems could be tapped. Instances still share an id.
 - The core is headless and I/O-free (CLAUDE.md rule 6): a second sink is another frontend, the simulation stays untouched.
 - Position metadata exists in stage coordinates: `Emitter` and `SoundEvent` carry `x` (-1.5 to 1.5, +-1 are the screen
   edges), `y` (0 ground to 1 top), `depth` (0 near to 1 far) and `spread`. `Ambience::stageSource()` already turns them into

@@ -9,11 +9,17 @@ release is only built when its tag matches it. The text of a section becomes the
 the GitHub release (see "Releasing" in the README).
 
 ## [Unreleased]
-### Added
 
+## [1.4.1] 2026-12-30
 ### Changed
+- Sound tuning after listening and real recordings: calmer forest wind and rain, a sharper lightning crack, a quieter aquarium with a singing whale, a rougher sandworm, a shouting yeti, and a more menacing monster and fire in the City. The levels of all scenes are better balanced.
+- The sandworm swallows a tornado that meets it and grows by it, instead of being thrown up.
+- `--size` rejects malformed values such as `78x` instead of partly reading them.
 
 ### Fixed
+- The sound is the same on Linux, Windows and macOS.
+- The Windows build compiles without warnings.
+- Reading the local time for the real-time mode is now thread safe.
 
 ## [1.4.0] 2026-11-17
 ### Added

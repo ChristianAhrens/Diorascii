@@ -81,6 +81,16 @@ notarized `.pkg` (needs the owner's keychain), the `._` AppleDouble entries seen
 `com.apple.provenance` attribute of the build host), the Inno Setup script and the Windows install/upgrade/uninstall test, the
 `.deb`/`.rpm` builds and their dependency detection, and the workflow YAML beyond syntax.
 
+**2026-12-07** (after v1.4.0) For tuning the sound design the owner asked for a command line mode that lists every synthesized
+sound and plays chosen ones through the same stereo or immersive path as the app. Sound beds count as sounds, so a playback is a
+composition; it plays once and exits. Built with a later object-based renderer in mind (stable sound ids, see
+[sound-audition.md](sound-audition.md)); stems and separate outputs are not built.
+
+**2026-12-23** The owner listened to every forest and aquarium sound with `--sound` and sent notes. The forest was reworked first (wind, rain, the
+lightning crack, the crackle that joins it to the rumble, the flood; crickets unchanged) and then the aquarium (no water bed, a harmonic whale phrase, a
+lion-like kraken growl and a fang-snap bite, a submarine with rotor, low hiss and machinery); the other scenes follow when the owner sends notes.
+Tool added on the way: `diorascii_tests --print-golden-switch` regenerates the scene-change golden table.
+
 ## What was not done, on purpose
 
 - No classic mode, no curses backend, no scripting layer, no ECS.

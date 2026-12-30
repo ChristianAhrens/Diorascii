@@ -28,6 +28,12 @@ the GitHub release (see "Releasing" in the README).
 
 - The sandworm's chewing is a series of wet, gritty chomps, shaped after a recording of a monster biting
 
+- The yeti's and the lizard's roars share the sandworm's rough, trembling character
+
+- Sound levels: forest rain, desert wind and sand, mountains wind and ice are quieter. Far thunder and the desert rifle shot use the lightning strike's crack, the city monster's roar is the worm's drone with a decaying tail, the winged monster screams instead of moaning, and the streams of fire rip
+
+- The yeti shouts, deep, hoarse and short, instead of moaning, and the mountains' wind and ice are quieter, with gentler gusts
+
 ### Fixed
 
 ## [1.4.0] 2026-11-17

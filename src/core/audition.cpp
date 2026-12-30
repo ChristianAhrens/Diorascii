@@ -38,7 +38,7 @@ Needs needsOf(SoundId id) {
     case SoundId::CityCar:
     case SoundId::MountainsYetiRoar:
     case SoundId::CityMonsterRoar:
-    case SoundId::CityScreech: n.seconds = 4; break;
+    case SoundId::CityScreech: n.seconds = 5; break;
     case SoundId::DesertWormBellow: n.seconds = 5; break;
     case SoundId::AquariumBubbles: n.seconds = 6; break;
     case SoundId::AquariumWhale: n.seconds = 7; break;

@@ -5131,6 +5131,52 @@ TEST(a_sound_list_is_split_at_commas_and_unknown_names_are_refused) {
   }
 }
 
+TEST(a_rifle_shot_is_only_a_crack_and_a_far_clap_is_softer_than_the_strike_it_cracks_like) {
+  // The shot: all its energy lies within a few hundredths of a second of its peak, with no tail after a tenth of a second.
+  const std::vector<float> shot = auditionRender(auditionOf("desert.shot"), 1.5);
+  size_t peak = 0;
+  for (size_t i = 0; i < shot.size(); i += 2)
+    if (std::fabs(shot[i]) > std::fabs(shot[peak])) peak = i;
+  CHECK(std::fabs(shot[peak]) > 0.02f);
+  double near = 0, late = 0;
+  for (size_t i = 0; i + 1 < shot.size(); i += 2) {
+    const double dt = (static_cast<double>(i) - static_cast<double>(peak)) / 2.0 / 16000.0;
+    if (dt > -0.02 && dt < 0.05) near += shot[i] * shot[i];
+    else if (dt >= 0.1) late += shot[i] * shot[i];
+  }
+  CHECK(near > 0 && late < near * 0.01);
+  // The far thunder is the strike's crack from a distance: quieter than a strike's.
+  CHECK(rmsOf(auditionRender(auditionOf("forest.far-thunder"), 8.0)) < rmsOf(auditionRender(auditionOf("forest.strike"), 8.0)) * 0.8);
+}
+
+TEST(the_city_voices_die_away_after_their_breath_and_the_flames_are_torn_not_steady) {
+  // A roar and a screech have a tail: there is still sound a second after the voice has had its breath (1.3 to 2 s),
+  // and it has faded by the end.
+  for (const char* name : {"city.monster-roar", "city.screech"}) {
+    const std::vector<float> v = auditionRender(auditionOf(name), 5.0);
+    auto rmsBetween = [&](double a, double b) {
+      std::vector<float> part(v.begin() + static_cast<long>(a * 16000) * 2, v.begin() + static_cast<long>(b * 16000) * 2);
+      return rmsOf(part);
+    };
+    const double loud = std::max({rmsBetween(0.0, 1.0), rmsBetween(0.5, 1.5), rmsBetween(1.0, 2.0)});
+    CHECK(loud > 0);
+    CHECK(rmsBetween(4.5, 5.0) < loud * 0.1);
+  }
+  // The fire is ripped: its short-time level varies a good deal from one few-millisecond slice to the next.
+  const std::vector<float> fire = auditionRender(auditionOf("city.flames"), 2.0);
+  std::vector<double> slice;
+  for (size_t i = 16000; i + 160 * 2 <= fire.size(); i += 160 * 2) {
+    double e = 0;
+    for (size_t k = 0; k < 160 * 2; k += 2) e += fire[i + k] * fire[i + k];
+    slice.push_back(std::sqrt(e / 160));
+  }
+  double mean = 0, var = 0;
+  for (double x : slice) mean += x;
+  mean /= static_cast<double>(slice.size());
+  for (double x : slice) var += (x - mean) * (x - mean);
+  CHECK(mean > 0 && std::sqrt(var / static_cast<double>(slice.size())) > 0.15 * mean);
+}
+
 TEST(an_audition_refuses_what_cannot_be_played_together) {
   auto refused = [](const AuditionRequest& r) {
     std::string error;

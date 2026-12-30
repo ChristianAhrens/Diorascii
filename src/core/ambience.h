@@ -181,9 +181,9 @@ class Ambience {
   /// One sample of the second catastrophe of the current scene, per bed chain (silent without one).
   void menaceSample(const AmbientParams& p, float out[kMaxChannels]);
   /// Thunder envelopes at the current time, summed over all claps: a sharp crack, the crackle after it that leads into the
-  /// rumble, and the rumble, `[0]` of the lightning strikes and `[1]` of the far claps, and the strikes' snap with the age of the newest (seconds). `strikeLive`
+  /// rumble, and the rumble, `[0]` of the lightning strikes and `[1]` of the far claps, and the strikes' snap with the age of the newest (seconds). `crack[1]` is the far claps' snap (the strike's crack, from a distance), `farAge` the age of the newest. `strikeLive`
   /// is true while a strike is pending or still ringing.
-  void thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, float& snapAge, bool& strikeLive) const;
+  void thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, float& snapAge, float& farAge, bool& strikeLive) const;
 
   /// Chooses which bed chain each output channel plays, derives the per-chain levels of every
   /// scene, and glides to the new choice.
@@ -334,8 +334,11 @@ class Ambience {
   float wander_ = 0;          ///< slow random drift that keeps gusts irregular
   float rainLow_[kMaxChannels] = {};
   float snapPink_[3] = {};                 ///< the three poles of the pink-noise filter of the strike's roar
+  float shotPink_[3] = {};                 ///< the pink-noise filter of the rifle shots' crack
+  float shotLow_ = 0;                      ///< its low-pass state that leaves the bright part
+  float farPink_[3] = {};                  ///< the same pink-noise filter for the far claps' crack
+  float farSnapLow_ = 0, farSnapTop_[2] = {};                ///< and its low-pass state
   float snapLow_ = 0, snapTop_[2] = {};                      ///< low-pass state that is taken off the snap's noise to leave its bright part
-  float farLow_[kMaxChannels][2] = {};     ///< two low-pass stages that make the far claps' roar dark, per channel
   float tearLow_[kMaxChannels] = {};       ///< low end that is taken off the crack's noise to leave the crackle, per channel
   float windHum_[kMaxChannels][2] = {};    ///< low-pass and band-pass state of the calm wind's soft hum, per channel
   float rainMid_[kMaxChannels][2] = {};    ///< two low-pass stages of the rain's body, per channel
@@ -515,8 +518,17 @@ class Ambience {
   float flames_ = 0, wingedNear_ = 0;  ///< smoothed strength of the fire streams, and proximity of the winged monster
   float flameLo_[kMaxChannels] = {}, flameHi_[kMaxChannels] = {};  ///< the two low-pass stages whose difference is the roar of fire, per ear
   float lowFlameTop_, lowFlameBottom_;       ///< their coefficients
+  float flameRip_[kMaxChannels][2] = {};     ///< two low-pass stages that make the ripping of the fire (uneven, about 160 Hz), per ear
+  float lowFlameRip_ = 0;                    ///< their coefficient
   float flameWander_ = 0;                    ///< slow, uneven swelling of the roar
   double menacePhase_[2] = {};      ///< phases of its tones (the roar, the whine)
+  double menaceTrem_ = 0;           ///< phase of the roar's tremble
+  double menaceMod_ = 0;            ///< phase of the screech's inharmonic modulator
+  float screechJitter_ = 0;         ///< slow random wobble in the screech's pitch
+  float screechTone_ = 0;           ///< low-pass state of the screech's tone
+  float screechHiss_ = 0;           ///< low-pass state that leaves the bright part of the screech's breath
+  float roarGrit_[2] = {};          ///< two low-pass stages that make the lizard's throat noise
+  float roarGritCoef_ = 0;          ///< their coefficient (about 260 Hz)
   float menaceLow_[kMaxChannels][2] = {};      ///< low-pass stages of its noise, per ear
   float menaceHigh_[kMaxChannels] = {};        ///< what the hiss and the rush take away, per ear
   float hissLow_[kMaxChannels] = {};  ///< second low-pass stage of the submarine's hiss, per ear

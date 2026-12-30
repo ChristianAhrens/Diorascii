@@ -119,6 +119,22 @@ levels were only measured. Accumulated preferences from the forest iterations:
   -21 dB at 2-4 kHz and next to nothing above 4 kHz; very gritty, with fast flutter in the envelope. Now: four to six chomps 0.2-0.4 s apart that ease off, each a 70 ms swell and a
   60 ms-constant fade (`grit`: two sines at 61 and 37 Hz), noise through three low-pass stages at 800 Hz (a single stage at 3 kHz stays far too bright: one pole is only 14 dB
   down at Nyquist). The chew's sub-125 Hz part is 8 dB stronger than in the recording.
+- Levels and a second round on the sounds (2026-12-30, owner): rain 3 dB, desert wind 4 dB, desert sand 12 dB, mountains wind 3 dB and mountains ice 8 dB quieter (relative levels of sounds
+  that share a scene are worth listening to side by side: sand and ice are bright, so equal RMS sounds louder). Far thunder uses the strike's crack (the same pink noise, tick and build-up, but
+  darker, shorter and softer: `farPink_`) and its rumble is 8 dB lower; the rifle shot is the strike's tick and a 16 ms burst of the same bright pink noise and nothing else. City: the lizard's
+  roar is the worm's drone (34-86 Hz, falling in the tail) over throat noise, and it dies away over 1.5 s; the screech is a frequency-modulated, jittering, hissing cry that climbs to about
+  2.3 kHz and drops away in 1 s (it was a sung glide that sounded like a moan); the flames are the rush chopped by an uneven ripping (about 160 Hz) with a bright plasma hiss and zaps.
+  Measured only.
+- Forest wind (2026-12-30, owner: "still a bit too loud"): its level followed the gusts squared (a swing of 4: 0.3 to 1.2), so the gusts' peaks stuck out; now 0.45 to 0.85 (a swing of 1.9) and
+  lower: the calm wind 3 dB quieter, the storm's wind 2.3 dB (its peaks 5.6 dB).
+- Yeti shout and snowstorm (2026-12-30, owner: "more like a shout than a moan", then "too high, weird for a creature like that"; "snow storm a bit less loud", then "the wind and ice are too loud,
+  mainly because the loudness modulation that makes the gusts audible produces too strong peaks"): the yeti's cry is short (0.7-1.1 s, was 1.3-2 s), struck at once, starts at 125 Hz and falls to
+  62 Hz (first tried at 260 Hz: a man's shout), the twelve lowest harmonics are weighted by two deep vowel formants (450 and 800 Hz), with pitch jitter and a little breath; centroid 470 Hz.
+  The mountains' gusts now move the wind's level over a range of 1.6 (0.55 to 0.9, was 3.3: 0.35 to 1.15) and its cutoff over 380-600 Hz (was 300-660 Hz), the ice's hiss by 1.7 (was 3) and
+  both are lower: the storm's wind peaks 2.5 dB lower (RMS 2 dB), the calm wind 3 dB, the ice 6 dB. A level that follows the gusts needs its swing to stay small, or its peaks are what is heard.
+- Yeti and monster roars (2026-12-29, owner: "adapt them to the worm recording"): the same character as the worm's bellow: a deep rough tone with stronger harmonics (a fourth
+  was added; the third is 0.8 instead of 0.5), a slow pitch wander of 4 % and the uneven tremble of 18-34 times a second (`menaceTrem_`), level 0.13 instead of 0.14. Pitch ranges are
+  as before (yeti 96-146 Hz, lizard 58-108 Hz). The winged monster's screech is unchanged. Measured only.
 - Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
   with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds

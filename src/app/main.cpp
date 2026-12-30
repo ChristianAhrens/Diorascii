@@ -13,6 +13,7 @@
 #include <string>
 #include <thread>
 
+#include "app/cliparse.h"
 #include "app/localclock.h"
 #include "app/session.h"
 #include "audio/audio.h"
@@ -143,7 +144,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--realtime") o.realtime = true;
     else if (a == "--user") o.user = true;
     else if (a == "--hour") { const char* v = next(); if (!v) return false; o.hour = std::atof(v); }
-    else if (a == "--size") { const char* v = next(); if (!v || std::sscanf(v, "%dx%d", &o.dumpWidth, &o.dumpHeight) != 2) return false; }
+    else if (a == "--size") { const char* v = next(); if (!parseSize(v, o.dumpWidth, o.dumpHeight)) return false; }
     else if (a == "--style") {
       const char* v = next();
       if (!v) return false;
@@ -166,8 +167,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--level") { const char* v = next(); double n = 0; if (!v || !parseNumber(v, n)) return false; o.audition.level = static_cast<float>(n); o.auditionOption = a; }
     else if (a == "--at") {
       const char* v = next();
-      int used = 0;
-      if (!v || std::sscanf(v, "%f,%f%n", &o.audition.x, &o.audition.y, &used) != 2 || v[used] != '\0') return false;
+      if (!parsePoint(v, o.audition.x, o.audition.y)) return false;
       o.auditionOption = a;
     }
     else if (a == "--night") { o.audition.night = true; o.auditionOption = a; }

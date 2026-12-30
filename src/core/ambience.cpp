@@ -1812,15 +1812,15 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     // strike, over in a few hundredths of a second, with no body and no tail, from where the shot was fired.
     float shotEnv[4] = {};
     float shotSum = 0;
-    for (int i = 0; i < 4; ++i) {
-      const Shot& s = shotVoices_[i];
+    for (int shot = 0; shot < 4; ++shot) {
+      const Shot& s = shotVoices_[shot];
       const double tau = t_ - s.start;
-      if (tau > 0.3) place_[kShot0 + i].on = false;
+      if (tau > 0.3) place_[kShot0 + shot].on = false;
       if (tau < 0 || tau > 0.3) continue;
       const double tick = 0.9 * (1 - std::exp(-tau / 0.0002)) * std::exp(-tau / 0.003);
       const double burst = tau < 0.002 ? 0.0 : 0.55 * (1 - std::exp(-(tau - 0.002) / 0.002)) * std::exp(-(tau - 0.002) / 0.016);
-      shotEnv[i] = static_cast<float>(tick + burst);
-      shotSum += shotEnv[i];
+      shotEnv[shot] = static_cast<float>(tick + burst);
+      shotSum += shotEnv[shot];
     }
     if (shotSum > 1e-4f) {
       const float w = noise(rng_);
@@ -1830,8 +1830,8 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
       const float pink = shotPink_[0] + shotPink_[1] + shotPink_[2] + w * 0.1848f;
       shotLow_ += (pink - shotLow_) * lowSnap;
       const float crack = (pink - shotLow_) * 0.65f;
-      for (int i = 0; i < 4; ++i)
-        if (shotEnv[i] > 0 && place_[kShot0 + i].on) place_[kShot0 + i].v.add(gate(SoundId::DesertShot) * crack * shotEnv[i] * 0.35f * stereoRef_, room_, layout_.channels());
+      for (int shot = 0; shot < 4; ++shot)
+        if (shotEnv[shot] > 0 && place_[kShot0 + shot].on) place_[kShot0 + shot].v.add(gate(SoundId::DesertShot) * crack * shotEnv[shot] * 0.35f * stereoRef_, room_, layout_.channels());
     }
     flushRoom(menaceBus_, 1.0f);
     float aq[kMaxChannels], desert[kMaxChannels], moon[kMaxChannels], mountains[kMaxChannels], city[kMaxChannels];
@@ -1861,13 +1861,13 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
       }
       if (snapEnv > 1e-3f && place_[kThunder].on) place_[kThunder].v.add(gate(SoundId::ForestStrike) * snapNoise * snapEnv * 0.9f * stereoRef_, room_, nch);
       const bool singing = room3d && night_ > 1e-3f;
-      for (int i = 0; i < 3; ++i) {
-        Place& pl = place_[kCricket0 + i];
+      for (int cricket = 0; cricket < 3; ++cricket) {
+        Place& pl = place_[kCricket0 + cricket];
         if (pl.on != singing) {
           pl.on = singing;
           if (singing) pl.v.setTarget(layout_, forLayout(pl.src), true);
         }
-        if (singing) pl.v.add(gate(SoundId::ForestCrickets) * night_ * 0.035f * crickets[i] * stereoRef_, room_, nch);
+        if (singing) pl.v.add(gate(SoundId::ForestCrickets) * night_ * 0.035f * crickets[cricket] * stereoRef_, room_, nch);
       }
       flushRoom(voiceOut_, mix_[static_cast<int>(AmbientKind::Forest)]);
     }

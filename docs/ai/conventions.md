@@ -104,6 +104,21 @@ levels were only measured. Accumulated preferences from the forest iterations:
   going first); so now a far clap is the same roar from afar (0.4 s build, 1 s hold, 7 dB a second decay, dark: two stages at 1.3 kHz, `farLow_`) and a strike's rumble sits 7 dB under
   the roar, follows it closely (swells at 0.08, +0.4-0.9 and +1.1-2.0 s, fade 0.9 per second) and takes over as the highs fade. Measured: strike with its rumble holds -9 dB per
   half second for a second and then sinks about 8 dB a second, like the recording. The strike itself is unchanged.
+- Desert wind and sand (2026-12-24, owner, with a recording of sand and wind; the file is not in the repository): measured, the wind is a thin howl, noise through a narrow
+  resonance that drifts between 420 and 580 Hz with the gusts (partials 30-50 dB down, so close to a pure whistle, on a quiet floor of about -33 dB RMS and gusts to -20), and the sand
+  a bright hiss (most energy at 4-16 kHz) that is always there, faintly, and swells for several seconds at a time to the howl's level. Now: a state-variable resonance (Q about 7)
+  at 420-570 Hz (higher in a sandstorm) over a soft 220 Hz body (the bass channel has it), and a sand hiss with a faint permanent trace (0.1 times the gust). The calm wind is 5 dB louder
+  (-32 dB RMS), the storm wind about 1 dB louder. The forest keeps its "no band-pass whistle" rule: that was for the forest.
+- Sandworm (2026-12-24, owner, with the soundtrack of a video of Shai-Hulud sounds from Dune; the file is not in the repository, and the sounds in it are the film's):
+  measured over 62 s: a loud, continuous sub-bass drone, nearly all its energy below 125 Hz, with tonal lines that wander (22, 25, 40-44, 77-88 Hz; one at 42-44 Hz holds for tens of
+  seconds), harmonics 5-15 dB down to about 180 Hz, a rough tremble of 17-34 Hz (depth 0.3-0.4) and slow swells of 0.4-4 Hz, and now and then a passage that moves up to 100-180 Hz.
+  No separate bellows or chewing in it. Now: the growl has a drone (`wormPhase_`: 22-50 Hz, five harmonics, a 14-28 Hz tremble) over the old noise; the bellow reaches 86 Hz,
+  has a fourth harmonic, a tremble that varies between 18 and 34 Hz and a 600 Hz low-pass (was 420). The chewing is unchanged (nothing in the recording to follow).
+- Worm chewing (2026-12-26, owner, with a recording of a monster biting; the file is not in the repository): measured over 6 s: wet chomps of 250-350 ms, each swelling over about
+  100 ms and fading over about 100 ms into squelchy tails, 0.3-1 s apart, the big ones with two or three crunches inside; energy at 250 Hz to 1 kHz (centroid 700-1100 Hz), -11 dB at 1-2 kHz,
+  -21 dB at 2-4 kHz and next to nothing above 4 kHz; very gritty, with fast flutter in the envelope. Now: four to six chomps 0.2-0.4 s apart that ease off, each a 70 ms swell and a
+  60 ms-constant fade (`grit`: two sines at 61 and 37 Hz), noise through three low-pass stages at 800 Hz (a single stage at 3 kHz stays far too bright: one pole is only 14 dB
+  down at Nyquist). The chew's sub-125 Hz part is 8 dB stronger than in the recording.
 - Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
   with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds

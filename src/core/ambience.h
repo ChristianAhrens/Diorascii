@@ -379,7 +379,9 @@ class Ambience {
   unsigned seenNibbles_ = 0;
   bool nibblesSynced_ = false;
 
-  float desertLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the desert wind, per ear
+  double wormPhase_ = 0, wormTrem_ = 0, roarTrem_ = 0;  ///< phases of the worm's drone, of its tremble and of the bellow's tremble
+  float desertLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the desert wind's soft body, per ear
+  float howl_[kMaxChannels][2] = {};       ///< low-pass and band-pass state of the desert wind's howl (a resonance), per ear
   float sandLow_[kMaxChannels][2] = {};    ///< band limits of the hiss of blown sand (low cut, high cut), per ear
   float tornadoLow_[kMaxChannels][2] = {}; ///< the roar of a tornado, per ear
   float tornado_ = 0;           ///< smoothed tornado proximity
@@ -436,7 +438,8 @@ class Ambience {
   };
   Crunch crunches_[4];
   float crunchLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the crunch, per chain
-  float lowCrunch_;                   ///< filter coefficient of the crunch
+  float crunchTop_[kMaxChannels][3] = {};  ///< three low-pass stages that make the crunch (about 800 Hz), per chain
+  float lowCrunch_, lowCrunchTop_;    ///< filter coefficients of the crunch
   /// The kraken's gulp: a tick of its jaws and four muffled glugs.
   struct Gulp {
     double start = 0;

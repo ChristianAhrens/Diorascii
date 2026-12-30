@@ -192,7 +192,7 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   lowSandTop_ = coeff(1.0f / 4000.0f / 6.28f);
   lowTornado_ = coeff(1.0f / 170.0f / 6.28f);
   lowMoon_ = coeff(1.0f / 120.0f / 6.28f);
-  lowRoar_ = coeff(1.0f / 420.0f / 6.28f);
+  lowRoar_ = coeff(1.0f / 600.0f / 6.28f);
   lowHiss_ = coeff(1.0f / 500.0f / 6.28f);
   lowFloodMid_ = coeff(1.0f / 480.0f / 6.28f);
   lowChop_ = coeff(1.0f / 650.0f / 6.28f);
@@ -200,6 +200,7 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   lowFlameTop_ = coeff(1.0f / 2800.0f / 6.28f);
   lowFlameBottom_ = coeff(1.0f / 320.0f / 6.28f);
   lowCrunch_ = coeff(1.0f / 480.0f / 6.28f);
+  lowCrunchTop_ = coeff(1.0f / 800.0f / 6.28f);
   lowCar_ = coeff(1.0f / 230.0f / 6.28f);
   lowCarMid_ = coeff(1.0f / 1500.0f / 6.28f);
   lowCarTop_ = coeff(1.0f / 450.0f / 6.28f);
@@ -783,15 +784,17 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   const float mixDesert = mix_[static_cast<int>(AmbientKind::Desert)];
   if (tornado_ < 1e-3f && !(p.tornado > 0)) place_[kTornado].on = false;
   if (wormNear_ < 1e-3f && storm_ < 1e-3f && !(p.worm > 0) && !(p.storm > 0)) place_[kWorm].on = false;
-  // Dry wind: low-passed noise like the forest's, but steadier and a little higher. In a sandstorm
-  // it howls stronger, with the hiss of blown sand on top.
-  const float cutoffHz = (260.0f + 300.0f * gust_) * (1.0f + 0.7f * rain_);
-  const float lowWind = 1.0f - std::exp(-6.2831853f * cutoffHz / static_cast<float>(rate_));
+  // Dry wind, after a recording of sand and wind: a thin howl, noise through a narrow resonance (Q about 7) at 420-570 Hz that drifts with the
+  // gusts (higher in a sandstorm), with the hiss of blown sand on top.
+  const float howlHz = (420.0f + 150.0f * gust_) * (1.0f + 0.3f * std::min(1.0f, rain_));
+  const float lowWind = 1.0f - std::exp(-6.2831853f * 220.0f / static_cast<float>(rate_));
+  const float howlF = 2.0f * std::sin(3.14159265f * howlHz / static_cast<float>(rate_));
   // Calm weather is barely a breath; a sandstorm or a tornado brings the full wind.
-  const float calm = 0.22f + 0.78f * std::min(1.0f, rain_ + tornado_);
+  const float calm = 0.4f + 0.6f * std::min(1.0f, rain_ + tornado_);
   const float windGain = (0.45f + 0.8f * gust_) * (1.0f + 3.0f * rain_ + 0.8f * tornado_) *
                          (1.0f - 0.3f * night_) * calm * 0.085f;
-  const float sandLevel = std::max(rain_, tornado_ * 0.6f) * (0.55f + 0.45f * gust_);
+  // (the sand is always there as a faint hiss that swells with the gusts, and a storm brings the full hiss)
+  const float sandLevel = std::max(rain_, tornado_ * 0.6f) * (0.55f + 0.45f * gust_) + 0.1f * (0.3f + 0.7f * gust_ * gust_);
   // A tornado: a deep roar that turns, loud and quiet about three times a second.
   tornadoPhase_ += kTwoPi * 2.8 * dt;
   const float spin = 0.65f + 0.35f * static_cast<float>(std::sin(tornadoPhase_));
@@ -810,6 +813,17 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   }
   // The sandworm below, as it nears: a growl in the ground.
   const float growl = storm_ * storm_ * 0.5f * std::clamp(0.55f + 0.45f * roll_, 0.1f, 1.0f);
+  // Under it a drone, after a recording of sandworm sounds: a tone that wanders between 22 and 50 Hz with strong harmonics to 200 Hz, trembling about
+  // 21 times a second (14 to 28, unevenly) and swelling slowly, over the noise of the ground. (Phases only; no dice.)
+  float drone = 0;
+  if (growl > 0) {
+    const double f = 36.0 + 10.0 * std::sin(kTwoPi * 0.07 * t_) + 4.0 * std::sin(kTwoPi * 0.19 * t_ + 1.0);
+    wormPhase_ += kTwoPi * f * dt;
+    wormTrem_ += kTwoPi * (21.0 + 7.0 * std::sin(kTwoPi * 0.11 * t_)) * dt;
+    const double tone = std::sin(wormPhase_) + 0.6 * std::sin(2 * wormPhase_ + 0.5) + 0.4 * std::sin(3 * wormPhase_ + 1.0) +
+                        0.25 * std::sin(4 * wormPhase_ + 2.0) + 0.12 * std::sin(5 * wormPhase_ + 0.3);
+    drone = static_cast<float>(std::tanh(0.9 * tone) * (1.0 - 0.35 * (0.5 + 0.5 * std::sin(wormTrem_))) * (0.8 + 0.2 * std::sin(kTwoPi * 0.4 * t_)));
+  }
   // The worm bellows now and then while it crosses: a very deep, trumpeting roar. The pitch
   // swoops up and sinks again, the tone is rough (a fast tremble) and low-passed to stay deep.
   if (wormNear_ > 0.05f) {
@@ -828,11 +842,13 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   if (rt >= 0 && rt < roarDur_) {
     const double u = rt / roarDur_;
     const double env = std::min(1.0, rt / 0.3) * std::min(1.0, (roarDur_ - rt) / 0.8);
-    const double hz = 34.0 + 46.0 * std::sin(3.14159265 * std::pow(u, 0.7)) + 3.0 * std::sin(kTwoPi * 5.5 * rt);
+    const double hz = 30.0 + 56.0 * std::sin(3.14159265 * std::pow(u, 0.7)) + 3.0 * std::sin(kTwoPi * 5.5 * rt);
     roarPhase_ += kTwoPi * hz * dt;
-    const double tone = std::tanh(2.4 * std::sin(roarPhase_) + 1.3 * std::sin(2 * roarPhase_ + 0.6) +
-                                  0.7 * std::sin(3 * roarPhase_ + 1.1));
-    bellow = static_cast<float>(tone * env * (1.0 + 0.4 * std::sin(kTwoPi * 23.0 * t_)));
+    // After a recording of sandworm sounds: a very deep, rough tone with strong harmonics up to about 200 Hz, trembling 17 to 34 times a second (unevenly).
+    roarTrem_ += kTwoPi * (26.0 + 8.0 * std::sin(kTwoPi * 0.9 * rt)) * dt;
+    const double tone = std::tanh(2.4 * std::sin(roarPhase_) + 1.5 * std::sin(2 * roarPhase_ + 0.6) +
+                                  1.0 * std::sin(3 * roarPhase_ + 1.1) + 0.5 * std::sin(4 * roarPhase_ + 1.7));
+    bellow = static_cast<float>(tone * env * (1.0 + 0.3 * std::sin(roarTrem_)));
   }
   roarLow_[0] += (bellow - roarLow_[0]) * lowRoar_;
   roarLow_[1] += (roarLow_[0] - roarLow_[1]) * lowRoar_;
@@ -845,13 +861,15 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
   for (int i = 0; i < 4; ++i) {
     const Crunch& c = crunches_[i];
     const double tau = t_ - c.start;
-    if (c.gain <= 0 || tau > 1.6) place_[kCrunch0 + i].on = false;
-    if (c.gain <= 0 || tau < 0 || tau > 1.6) continue;
+    if (c.gain <= 0 || tau > 2.4) place_[kCrunch0 + i].on = false;
+    if (c.gain <= 0 || tau < 0 || tau > 2.4) continue;
     for (int b = 0; b < c.bites; ++b) {
+      // A wet chomp, after a recording of a monster biting: it swells over about 70 ms and fades over about 130 ms, gritty throughout.
       const double bt = tau - c.bite[b];
-      if (bt < 0 || bt > 0.09) continue;
-      const double swell = std::sin(3.14159265 * bt / 0.09);
-      crunchEnv[i] += static_cast<float>(c.gain * c.force[b] * swell * swell);
+      if (bt < 0 || bt > 0.3) continue;
+      const double swell = bt < 0.07 ? std::pow(bt / 0.07, 1.5) : std::exp(-(bt - 0.07) / 0.06);
+      const double grit = 0.65 + 0.35 * std::sin(kTwoPi * 61.0 * bt + c.bite[b] * 40.0) * std::sin(kTwoPi * 37.0 * bt + 1.0);
+      crunchEnv[i] += static_cast<float>(c.gain * c.force[b] * swell * grit);
     }
     const float g = static_cast<float>(c.gain * std::sin(kTwoPi * 62.0 * tau) * std::min(1.0, tau / 0.12) * std::exp(-tau / 0.7));
     if (place_[kCrunch0 + i].on) place_[kCrunch0 + i].v.add(gate(SoundId::DesertWormChew) * g * 0.03f * stereoRef_, room_, nch);
@@ -865,7 +883,9 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
     if (!live(AmbientKind::Desert, ch)) continue;
     Rng& r = chainRng(ch);
     const float n = noise(r) * noiseScale_;
-    desertLow_[ch][0] += (n - desertLow_[ch][0]) * lowWind;
+    howl_[ch][0] += howlF * howl_[ch][1];  // a state-variable resonance: [0] its low-pass, [1] its band-pass (the howl)
+    howl_[ch][1] += howlF * (n - howl_[ch][0] - 0.14f * howl_[ch][1]);
+    desertLow_[ch][0] += (n - desertLow_[ch][0]) * lowWind;  // and under it a soft body (a breath, the bass channel has it)
     desertLow_[ch][1] += (desertLow_[ch][0] - desertLow_[ch][1]) * lowWind;
     // (Past the stereo pair, whose generator must advance as it always did, a layer that is silent is not computed.)
     if (ch < 2 || sandLevel > 0) {
@@ -889,8 +909,11 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
       const float nc = noise(r) * noiseScale_;
       crunchLow_[ch][0] += (nc - crunchLow_[ch][0]) * lowCrunch_;
       crunchLow_[ch][1] += (crunchLow_[ch][0] - crunchLow_[ch][1]) * lowCrunch_;
-      // the grinding is the noise below ~500 Hz, with a little more of the bite's grit above it
-      crunchOut = gate(SoundId::DesertWormChew) * (crunchLow_[ch][1] * 7.0f + (nc - crunchLow_[ch][0]) * 0.25f) * chew;
+      // the wet crunch: noise below about 800 Hz (steeply: the recording has its energy at 250 Hz to 1 kHz and next to nothing above 4 kHz), over a little grinding
+      crunchTop_[ch][0] += (nc - crunchTop_[ch][0]) * lowCrunchTop_;
+      crunchTop_[ch][1] += (crunchTop_[ch][0] - crunchTop_[ch][1]) * lowCrunchTop_;
+      crunchTop_[ch][2] += (crunchTop_[ch][1] - crunchTop_[ch][2]) * lowCrunchTop_;
+      crunchOut = gate(SoundId::DesertWormChew) * (crunchLow_[ch][1] * 1.0f + crunchTop_[ch][2] * 12.0f) * chew;
     }
     if (ch < 2 || growl > 0) {
       const float n4 = noise(r) * noiseScale_;
@@ -899,9 +922,9 @@ void Ambience::desertSample(const AmbientParams& p, float out[kMaxChannels]) {
     }
     float placed = crunchOut;
     if (roar > 0) placed += gate(SoundId::DesertTornado) * weight(kTornado, ch) * tornadoLow_[ch][1] * 8.0f * roar;
-    if (growl > 0) placed += gate(SoundId::DesertWormGrowl) * weight(kWorm, ch) * deepLow_[ch][1] * 20.0f * growl;
+    if (growl > 0) placed += gate(SoundId::DesertWormGrowl) * weight(kWorm, ch) * (drone * 0.8f + deepLow_[ch][1] * 7.0f) * growl;
     voiceOut_[ch] += placed * mixDesert;
-    out[ch] = gate(SoundId::DesertWind) * desertLow_[ch][1] * 9.0f * windGain + gate(SoundId::DesertSand) * (sandLow_[ch][1] - sandLow_[ch][0]) * 0.5f * sandLevel +
+    out[ch] = gate(SoundId::DesertWind) * (howl_[ch][1] * 3.0f + desertLow_[ch][1] * 2.5f) * windGain + gate(SoundId::DesertSand) * (sandLow_[ch][1] - sandLow_[ch][0]) * 0.5f * sandLevel +
               (ch < 2 && nch <= 2 ? chirps * (ch ? 0.9f : 1.0f) : 0.0f);
   }
   flushRoom(voiceOut_, mixDesert);
@@ -1621,12 +1644,12 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
           pl.src = crushAt_;
           pl.v.setTarget(layout_, forLayout(pl.src), true);
           pl.on = true;
-          c.bites = rng_.rangeInt(6, Crunch::kBites);
+          c.bites = rng_.rangeInt(4, 6);
           float at = static_cast<float>(rng_.range(0.0, 0.05));
-          for (int b = 0; b < c.bites; ++b) {  // irregular chewing that eases off
+          for (int b = 0; b < c.bites; ++b) {  // irregular chomps that ease off, a few tenths of a second apart
             c.bite[b] = at;
-            c.force[b] = static_cast<float>(rng_.range(0.55, 1.0)) * (1.0f - 0.5f * b / c.bites);
-            at += static_cast<float>(rng_.range(0.07, 0.13));
+            c.force[b] = static_cast<float>(rng_.range(0.55, 1.0)) * (1.0f - 0.55f * b / c.bites);
+            at += static_cast<float>(rng_.range(0.2, 0.4));
           }
         }
       }

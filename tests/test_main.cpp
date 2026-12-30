@@ -6706,6 +6706,8 @@ TEST(the_rain_falls_from_above_and_the_crickets_sing_in_the_surrounds) {
   const Layout l51 = Layout::named(LayoutId::S5_1);
   for (AmbientKind kind : {AmbientKind::Forest, AmbientKind::Desert}) {
     Ambience a(48000, 5, l51);
+    a.setAllSoundsOn(false);  // (the crickets alone: the desert's hiss of sand is in every speaker)
+    a.setSoundOn(kind == AmbientKind::Forest ? SoundId::ForestCrickets : SoundId::DesertCrickets, true);
     AmbientParams p;
     p.kind = kind;
     p.night = 1;

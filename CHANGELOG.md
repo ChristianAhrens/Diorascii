@@ -22,6 +22,12 @@ the GitHub release (see "Releasing" in the README).
 
 - The far claps of thunder and the rumble that follows a strike now match the new lightning: a far clap is the same roar from a distance, dark and slower, and the rumble sits under the roar and takes over as its high end fades
 
+- Desert sound design, shaped after a recording of sand and wind: the wind is a thin howl that drifts with the gusts, with a faint hiss of blown sand that swells now and then
+
+- The sandworm's growl is a deep, rough drone with a tremble and the bellow reaches higher with stronger harmonics, shaped after a recording of sandworm sounds
+
+- The sandworm's chewing is a series of wet, gritty chomps, shaped after a recording of a monster biting
+
 ### Fixed
 
 ## [1.4.0] 2026-11-17

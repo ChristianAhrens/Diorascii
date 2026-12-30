@@ -8,6 +8,11 @@
   Fedora build), so every file includes the standard headers it uses directly.
 - Deterministic core: randomness only through `Rng` seeded by the world; no wall clock, no
   threads, no I/O in `src/core`.
+- **One random draw per statement, or in an explicit order.** The arguments of a call and the operands of `*` or `+` are evaluated in no fixed order (clang left to right, GCC and MSVC
+  often right to left), so `f(rng.range(a, b), rng.range(c, d))` or `rng.range(a, b) * (rng.chance(p) ? 1 : -1)` gives a different sound on each compiler. Draw into named locals, in the
+  order wanted. (The sound's golden tables are exact to a few percent on every platform only if the draws agree; a Linux CI failure of the scene-change golden came from this.) The
+  world's `spawnEffect(..., rng_.range(), ..., rng_.range())` calls in `world.cpp`, `city.cpp` and `disasters.cpp` still have the pattern: they only place particles, but they are not
+  the same picture on every compiler for a given seed. See findings.
 - Prefer data over code: new creatures and scenes are `.sprite`/`.scene` files; add a C++
   behavior only when no existing one fits, and register it in the table in `world.cpp`.
 - Platform code is isolated per file (`terminal_posix.cpp`, `terminal_win.cpp`); shared logic is pure
@@ -76,6 +81,29 @@ levels were only measured. Accumulated preferences from the forest iterations:
   sub-bursts (the tearing of the air; times from `fxRng_`), the rumble follows after 80 ms (was 320) through a "crackle" (noise 400 Hz to 4 kHz in
   five decaying bursts over about a second), and far claps get the crackle at 35 % with a softer, darker crack. Measured: strike centroid
   4.4 kHz, first 400 ms of the rumble 1.2 kHz centroid (was 92 Hz). Lightning in nature is a very distinct crack, not a click train: keep it noise, not resonators.
+- Aquarium (2026-12-23, owner, after `--sound`): "mostly silent, only bubbling". The wind-like water bed is gone; bubbles and nibbles were fine and are unchanged; glints
+  are the bed in all layouts. Whale: "like a castle ghost" (it was a nearly pure low sine); now a humpback-style phrase, built from what the literature gives (units with
+  harmonics, subharmonics and a moving formant, mostly 100-4000 Hz; phrases of seconds). Kraken: a lion's growl, far lower (lion roars: F0 about 36-81 Hz, harshness from
+  subharmonics and chaotic pulses; the formants here are my own guess, none are published for lions). Bite: "like fangs snapping", not a rubber duck. Submarine: the
+  distinct sound is the low propeller thrum (blade-rate lines plus cavitation), the accompanying sounds are sonar pings, hull creaks, pumps and clanks, not bubbles (the shaft and
+  ping numbers are my own design choices). Do not make any of these bright: the whole sea is under water and the owner called the earlier ones too high-pitched.
+- Second round (2026-12-23, owner): the strike sounded "like a stick falling" (a short, band-limited noise burst is a knock): it is now broadband (350 Hz to
+  11 kHz, centroid 7 kHz) over a low body, a 30 ms first crack and eight ripping sub-bursts over half a second (decay 340 ms). The whale was "a bad synthesized, cut-off
+  trumpet" (a steady bright harmonic stack with a hard edge): now darker (900 Hz low-pass, harmonics fall as k^-1.6, formant 220-420 Hz), breathier, with a slow
+  wobble in the pitch and a squared-sine swell at both ends. In `sub-machinery` the creak was a gliding sine ("the old whale") and the clank had sine partials ("a
+  bell"): the creak is now stick-slip clicks ringing a low resonance (noise, no tone) and the clank a dull noise thunk with a low body. Rule: nothing in the submarine
+  or the kraken may be a plain sine glide or a ring of sine partials; they sound like a whale and a bell.
+- Third round (2026-12-24, owner, with reference recordings; the files are not in the repository, measurements only): the strike "still like a stick breaking", the whale "a muffled
+  horn". Measured from the owner's recordings: **strike** = a tick, a crackle building over about 150 ms, a plateau of pink noise (equal power per octave from 250 Hz to 8 kHz)
+  for about 0.6 s at -11 dB RMS, then a decay of about 9 dB a second over 3 s while the high end goes first (centroid 2 kHz to 400 Hz). **Whale** = a nearly pure tone
+  (harmonics 35-45 dB down, no vibrato), 215 Hz gliding to 150 Hz, or 160 to 135 to 165 Hz, a unit of about 3 s with a 1.5 s swell and a faster fade, units 3 s apart, and a faint
+  reverberant tail. **Gulp** = a 1 ms broadband click, then four nearly pure glugs at 250-400 Hz whose pitch sinks (760 Hz to 250 Hz over 150 ms; 360 to 130; a faint one; one that climbs
+  260 to 375), the first swelling over 70 ms. The earlier rounds' "researched" bright harmonic whale was wrong for this ear: trust the owner's recordings over the literature, and
+  measure a recording the same way as the synth (`analyze` harness idea: octave bands, pitch track, level timeline) before guessing. Not reproduced: the whale's reverberant tail.
+- Fourth round (2026-12-24, owner): "far-thunder and strike-rumble must be adapted to the new, good strike". The strike is a roar (ramp, plateau, long decay with the highs
+  going first); so now a far clap is the same roar from afar (0.4 s build, 1 s hold, 7 dB a second decay, dark: two stages at 1.3 kHz, `farLow_`) and a strike's rumble sits 7 dB under
+  the roar, follows it closely (swells at 0.08, +0.4-0.9 and +1.1-2.0 s, fade 0.9 per second) and takes over as the highs fade. Measured: strike with its rumble holds -9 dB per
+  half second for a second and then sinks about 8 dB a second, like the recording. The strike itself is unchanged.
 - Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
   with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds

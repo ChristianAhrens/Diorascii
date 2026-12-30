@@ -329,3 +329,13 @@ test time (release about 15 s to 30 s, debug about 130 s).
 decay), **not heard by me**: whether the new wind is "muffled humming", the crack sounds like lightning and the flood like a flood is the owner's call.
 The golden tables were re-baselined on purpose (rain, wind, thunder, flood). The old tolerance note that the storm wind is "perfect" now covers the wind only.
 
+**Aquarium sounds retuned, 2026-12-23.** Also only measured, **not heard**: whether the whale phrase sounds like a whale (the research gave the structure of humpback songs,
+not a recipe), whether the growl is lion-like, the bite fang-like, and the submarine's rotor, ping and creak submarine-like. The sub-machinery numbers (ping 1.4-3.2 kHz,
+creak 160-320 Hz, clank 330-480 Hz, 6.9 Hz blade rate) are mine. **Third round 2026-12-24:** the strike, whale and gulp were rebuilt from the owner's recordings (measured, still not heard by me; see conventions). **Decision made on the owner's tentative suggestion:** `aquarium.water` was removed (not just quieted); say if it
+should come back as a very faint bed. The glints are the only bed now and are as loud as before (peak 0.015): they may need raising.
+
+**Order of random draws, 2026-12-30.** The Linux CI failed the scene-change golden (`ch 0 second 11`, the aquarium after the forest) on the branch `feature/soundTuning`. Probable cause (not
+reproduced: there is no GCC here): calls and products with several `Rng` draws in one expression (the aquarium's bubbles and nibbles, the sign of a click) were evaluated in a different order by GCC
+than by clang, so the generator ran differently. In `ambience.cpp` they now draw into named locals in the order clang used, so the macOS tables are unchanged. **Open:** the same pattern in
+`world.cpp`, `city.cpp` and `disasters.cpp` (`spawnEffect(..., rng_.range(), ..., rng_.range())`, about 30 places) still gives a different picture of the same seed on each compiler (particles only; no
+test depends on it). Needs the owner's decision whether to fix them all.

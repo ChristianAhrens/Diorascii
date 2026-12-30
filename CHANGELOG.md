@@ -16,6 +16,12 @@ the GitHub release (see "Releasing" in the README).
 - The sandworm swallows a tornado that meets it instead of being thrown up by it, and grows by a quarter of its size for each one (up to 1.75 times); new sprite headers `swallows`, `swallow-growth` and `max-growth`
 - Forest sound design, after listening: the calm wind is a very soft, muffled hum and hiss (a storm's wind is as it was); the rain is low-passed, a soft body with a patter of single drops and about 4 dB quieter; lightning is one sharp crack with no run-up, tearing on in a few sub-bursts, and the rumble now follows it through a bright crackle that grows darker, instead of starting after a gap (far claps get the same, softer and darker); the flood is a low roar that surges, with a gurgling band above it, and no longer a broadband hiss
 
+- Aquarium sound design, after listening: the water bed that sounded like wind is gone, so the aquarium is nearly silent, with bubbles and glints of tiny bubbles (now also in stereo); the whale sings a phrase of several gliding, harmonic units instead of one ghostly tone; the kraken growls like a lion, only far lower, and its bite is the snap of fangs with a short growl; the submarine has the low thrum of its propeller, a low muffled hiss of gas, and a sonar ping, hull creaks and valve clanks instead of gas bubbles. The sound list changes: `aquarium.water` is removed, `aquarium.sub-rotor` is new and `aquarium.sub-bubbles` is now `aquarium.sub-machinery`
+
+- Sound design, third round, shaped after recordings the owner supplied: lightning is a roar that builds over about 150 ms, holds for half a second and decays over about three seconds while the highs fade first (it was a short crack); the whale sings one or two long, almost pure moans that swell and glide between 135 and 215 Hz (it was a bright harmonic tone); the kraken's gulp is a click of the jaws and four muffled, sinking glugs (it was fang snaps)
+
+- The far claps of thunder and the rumble that follows a strike now match the new lightning: a far clap is the same roar from a distance, dark and slower, and the rumble sits under the roar and takes over as its high end fades
+
 ### Fixed
 
 ## [1.4.0] 2026-11-17

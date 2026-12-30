@@ -2285,17 +2285,17 @@ static double aquariumRms(AmbientParams p, int from, int to, int at = -1, double
   return std::sqrt(sum / double(n));
 }
 
-TEST(ambience_the_aquarium_hums_and_a_whale_or_kraken_nearby_adds_to_it) {
+TEST(ambience_the_aquarium_is_nearly_silent_and_a_whale_or_kraken_nearby_adds_to_it) {
   AmbientParams p;
   p.kind = AmbientKind::Aquarium;
   const double calm = aquariumRms(p, 2, 12);
-  CHECK(calm > 0.01 && calm < 0.08);  // a quiet hum
+  CHECK(calm > 1e-4 && calm < 0.01);  // only bubbles and glints, no hum
   AmbientParams whale = p;
   whale.whale = 1;
-  CHECK(aquariumRms(whale, 2, 12) > calm * 1.1);
+  CHECK(aquariumRms(whale, 2, 12) > calm * 3);
   AmbientParams kraken = p;
   kraken.storm = 1;
-  CHECK(aquariumRms(kraken, 4, 8) > calm * 2);
+  CHECK(aquariumRms(kraken, 4, 12) > calm * 3);
 }
 
 TEST(ambience_fish_nibbling_at_food_make_blips_only_in_the_aquarium) {
@@ -5188,7 +5188,8 @@ TEST(a_triggered_sound_starts_at_once_and_happens_once_whatever_the_seed) {
   // These wait for the synth's own random timers: without the trigger they would start when those say, and
   // some would come again within the time played.
   const char* names[] = {"mountains.eagle", "mountains.woodpecker", "aquarium.whale", "desert.worm-bellow", "mountains.yeti-roar",
-                         "city.monster-roar", "city.screech", "city.car", "city.horn", "city.train-horn"};
+                         "city.monster-roar", "city.screech", "city.car", "city.horn", "city.train-horn", "aquarium.kraken-growl",
+                         "aquarium.sub-machinery"};
   for (const char* name : names) {
     std::string error;
     const std::optional<Audition> a = Audition::make(auditionOf(name), error);
@@ -5203,7 +5204,7 @@ TEST(a_triggered_sound_starts_at_once_and_happens_once_whatever_the_seed) {
       for (size_t i = 0; i < out.size(); ++i) peak[i / 3200] = std::max(peak[i / 3200], std::fabs(out[i]));
       const float loud = *std::max_element(peak.begin(), peak.end());
       const bool starts = loud > 0 && std::any_of(peak.begin(), peak.begin() + 5, [&](float v) { return v > 0.01f * loud; });
-      // Nothing is left after 7 s (the longest, the whale's phrase, takes 5 s).
+      // Nothing is left after 7 s (the longest, the whale's phrase, takes 5 s; the submarine's three sounds are over after 5 s).
       const bool over = std::all_of(peak.begin() + 70, peak.end(), [&](float v) { return v <= 0.01f * loud; });
       if (!starts || !over) std::printf("  %s seed %d: starts %d, over %d\n", name, static_cast<int>(seed), starts, over);
       CHECK(starts);
@@ -5455,6 +5456,7 @@ TEST(every_full_range_speaker_carries_the_bed_of_every_scene_except_overhead_in_
       const std::vector<float> out = bedRender(static_cast<AmbientKind>(k), layout);
       for (int c = 0; c < ch; ++c) {
         const double rms = channelRms(out, ch, c);
+        if (static_cast<AmbientKind>(k) == AmbientKind::Aquarium) continue;  // nearly silent: its glints are tested on their own
         if (layout.speaker(c).isLfe()) CHECK(rms > 1e-3);  // the bass channel has the low end
         else if (static_cast<AmbientKind>(k) == AmbientKind::City && layout.speaker(c).elevation > 1.0f) continue;  // only what the cars put there
         else CHECK(rms > 2e-3);
@@ -5469,7 +5471,8 @@ TEST(the_beds_of_different_speakers_are_not_correlated) {
   // city's cars and horns are placed sounds that several speakers share, so they correlate by design.)
   const Layout layout = Layout::named(LayoutId::S9_1_6);
   const int ch = layout.channels();
-  for (AmbientKind kind : {AmbientKind::Forest, AmbientKind::Aquarium, AmbientKind::Desert, AmbientKind::Mountains}) {
+  // (The aquarium is left out: it has no noise bed, only glints and the bubbles that are placed sounds.)
+  for (AmbientKind kind : {AmbientKind::Forest, AmbientKind::Desert, AmbientKind::Mountains}) {
     const std::vector<float> out = bedRender(kind, layout, 0, 4);
     for (int a = 0; a < ch; ++a)
       for (int b = a + 1; b < ch; ++b) {
@@ -6415,7 +6418,8 @@ TEST(a_crushed_thing_is_chewed_where_it_was_crushed_and_a_shot_comes_from_its_mu
 // ------------------------------------------------------------ the aquarium in space ---
 
 namespace {
-/// Per-channel RMS of the last second of 4 s of the aquarium in `layout`, set up by `setup`.
+/// Per-channel RMS of the last 10 s of 14 s of the aquarium in `layout`, set up by `setup` (the kraken growls now and then, and a
+/// window of a second may fall between two growls).
 std::vector<double> aquariumRms(const Layout& layout, const std::function<void(AmbientParams&)>& setup) {
   Ambience a(48000, 5, layout);
   AmbientParams p;
@@ -6423,9 +6427,14 @@ std::vector<double> aquariumRms(const Layout& layout, const std::function<void(A
   setup(p);
   const int ch = layout.channels();
   std::vector<float> buf(static_cast<size_t>(ch) * 48000);
-  for (int s = 0; s < 4; ++s) a.render(p, buf.data(), 48000);
+  std::vector<double> energy(static_cast<size_t>(ch));
+  for (int s = 0; s < 14; ++s) {
+    a.render(p, buf.data(), 48000);
+    if (s < 4) continue;
+    for (int c = 0; c < ch; ++c) energy[static_cast<size_t>(c)] += std::pow(channelRms(buf, ch, c), 2);
+  }
   std::vector<double> rms(static_cast<size_t>(ch));
-  for (int c = 0; c < ch; ++c) rms[static_cast<size_t>(c)] = channelRms(buf, ch, c);
+  for (int c = 0; c < ch; ++c) rms[static_cast<size_t>(c)] = std::sqrt(energy[static_cast<size_t>(c)] / 10.0);
   return rms;
 }
 
@@ -6475,17 +6484,8 @@ TEST(the_kraken_and_the_submarine_are_heard_from_where_they_are_and_the_water_su
     };
     CHECK(heights(1.0f) > 1.3 * heights(0.0f));
   }
-  // The water is all around, overhead too: the height speakers play the bed, a good part of the ear-level speakers' level.
-  double ground = 0, high = 0;
-  int ng = 0, nh = 0;
-  for (int c = 2; c < l714.channels(); ++c) {
-    if (l714.speaker(c).isLfe()) continue;
-    if (l714.speaker(c).elevation > 1.0f) { high += calmHigh[static_cast<size_t>(c)]; ++nh; }
-    else { ground += calmHigh[static_cast<size_t>(c)]; ++ng; }
-  }
-  CHECK(high / nh > 0.3 * ground / ng);
-  // The kraken's growl is the deepest sound: the bass channel plays it.
-  CHECK(aquariumRms(layout, [](AmbientParams& p) { p.storm = 1; p.emitters[static_cast<int>(EmitterKey::Gloom)] = {1, 0, 0, 0.4f, 0}; })[3] > 1.8 * calm[3]);  // (the water's own bed has plenty of bass: calm 0.021, with the kraken 0.045)
+  // The kraken's growl is the deepest sound: the bass channel plays it (the calm water has no bass at all).
+  CHECK(aquariumRms(layout, [](AmbientParams& p) { p.storm = 1; p.emitters[static_cast<int>(EmitterKey::Gloom)] = {1, 0, 0, 0.4f, 0}; })[3] > 1.8 * calm[3] + 1e-4);
 }
 
 TEST(a_nibble_a_gulp_and_a_whales_phrase_come_from_where_they_happen) {
@@ -6575,32 +6575,27 @@ TEST(a_string_of_bubbles_starts_anywhere_round_the_listener_and_climbs) {
   CHECK(firstOfLone / static_cast<float>(lone) > 10.0f);  // a lone bubble is up in the water, not on the floor
 }
 
-TEST(tiny_bubbles_glint_in_the_speakers_of_a_room_and_stereo_is_left_as_it_was) {
-  // Before the first bubble (0.5 s) the water is the bed and nothing else: the front speakers of a room
-  // differ from a stereo pair only by the tiny bubbles that glint in them.
-  const Layout stereo = Layout::named(LayoutId::Stereo), room = Layout::named(LayoutId::S5_1);
-  double glints = 0;
-  for (int seed = 1; seed <= 8; ++seed) {
-    Ambience a(48000, static_cast<uint64_t>(seed), stereo), b(48000, static_cast<uint64_t>(seed), room);
+TEST(tiny_bubbles_glint_in_every_full_range_speaker_of_every_layout_stereo_included) {
+  // With nothing but the glints on, the aquarium's bed is a tiny bubble now and then in each speaker (or ear), faint, and not in the bass.
+  for (LayoutId id : {LayoutId::Stereo, LayoutId::S5_1, LayoutId::S7_1_4}) {
+    const Layout layout = Layout::named(id);
+    const int ch = layout.channels();
+    Ambience a(48000, 5, layout);
+    a.setAllSoundsOn(false);
+    a.setSoundOn(SoundId::AquariumGlints, true);
     AmbientParams p;
     p.kind = AmbientKind::Aquarium;
-    std::vector<float> x(2 * 21600), y(6 * 21600);
-    a.render(p, x.data(), 21600);
-    b.render(p, y.data(), 21600);
-    for (int i = 0; i < 21600; ++i) {
-      const double l = x[static_cast<size_t>(i) * 2] - y[static_cast<size_t>(i) * 6], r = x[static_cast<size_t>(i) * 2 + 1] - y[static_cast<size_t>(i) * 6 + 1];
-      glints += l * l + r * r;
+    std::vector<float> buf(static_cast<size_t>(ch) * 48000);
+    std::vector<float> peak(static_cast<size_t>(ch), 0.0f);
+    for (int s = 0; s < 20; ++s) {
+      a.render(p, buf.data(), 48000);
+      for (size_t i = 0; i < buf.size(); ++i) peak[i % static_cast<size_t>(ch)] = std::max(peak[i % static_cast<size_t>(ch)], std::fabs(buf[i]));
+    }
+    for (int c = 0; c < ch; ++c) {
+      if (layout.speaker(c).isLfe()) CHECK(peak[static_cast<size_t>(c)] < 1e-3f);  // (the bass channel only leaks a trace of them)
+      else CHECK(peak[static_cast<size_t>(c)] > 1e-3f && peak[static_cast<size_t>(c)] < 0.05f);
     }
   }
-  CHECK(glints > 1e-4);
-  // In a stereo pair there are no glints: the synth is what it always was (the golden values hold it to the sample).
-  Ambience a(48000, 5, stereo), b(48000, 5, stereo);
-  AmbientParams p;
-  p.kind = AmbientKind::Aquarium;
-  std::vector<float> x(2 * 21600), y(2 * 21600);
-  a.render(p, x.data(), 21600);
-  b.render(p, y.data(), 21600);
-  CHECK(x == y);
 }
 
 // ------------------------------------------------------------ the forest in space ---
@@ -7231,6 +7226,15 @@ TEST(a_layout_that_does_not_open_steps_down_to_a_smaller_one_and_ends_at_stereo)
   }
 }
 
+/// `v` as a float literal for a golden table: "0.5f", and "0.0f" (not the invalid "0f") for a window that is exactly silent.
+static std::string goldenLiteral(double v) {
+  char text[32];
+  std::snprintf(text, sizeof text, "%.6g", v);
+  std::string s = text;
+  if (s.find_first_of(".en") == std::string::npos) s += ".0";
+  return s + "f";
+}
+
 int main(int argc, char** argv) {
   // Developer options: print the golden table, or dump the raw samples of the golden cases to a
   // file (to compare two builds bit for bit on one machine).
@@ -7240,7 +7244,7 @@ int main(int argc, char** argv) {
       std::printf("{\n");
       for (int ch = 0; ch < 2; ++ch) {
         std::printf("  {");
-        for (int w = 0; w < kGoldenWindows; ++w) std::printf("%s%.6gf", w ? ", " : "", goldenRms(s, 2, ch, w));
+        for (int w = 0; w < kGoldenWindows; ++w) std::printf("%s%s", w ? ", " : "", goldenLiteral(goldenRms(s, 2, ch, w)).c_str());
         std::printf("}%s\n", ch ? "" : ",");
       }
       std::printf("}%s\n", n + 1 < kGoldenCases ? "," : "");
@@ -7254,7 +7258,7 @@ int main(int argc, char** argv) {
       for (int w = 0; w < kSwitchSeconds; ++w) {
         double sum = 0;
         for (int i = 0; i < 48000; ++i) sum += static_cast<double>(s[(w * 48000 + i) * 2 + ch]) * s[(w * 48000 + i) * 2 + ch];
-        std::printf("%s%.6gf", w ? ", " : "", std::sqrt(sum / 48000));
+        std::printf("%s%s", w ? ", " : "", goldenLiteral(std::sqrt(sum / 48000)).c_str());
       }
       std::printf("}%s\n", ch ? "" : ",");
     }

@@ -20,7 +20,9 @@ is in [docs/ai/](docs/ai/README.md). For how the Apple sound path (immersive mul
    changed.** Rewrite only the commits after `origin/<branch>` and base them on that pushed commit,
    never on a tag or release commit; keep a backup branch and verify the tree is unchanged.
 6. **The core stays headless and I/O-free**: no terminal, audio-device, clock or file access in
-   `src/core`. Frontends feed it abstract `Action`s and read back a `Frame`.
+   `src/core`. It is also deterministic **across compilers**: never put two `Rng` draws in one expression
+   or in the arguments of one call (their order is unspecified; clang and GCC differ and the sound, golden
+   tables and CI break), draw into named locals ([conventions](docs/ai/conventions.md)). Frontends feed it abstract `Action`s and read back a `Frame`.
 7. **The terminal build keeps zero dependencies** (miniaudio is vendored, playback only, on Windows and Linux; Apple platforms use the system's AVSampleBufferAudioRenderer). Do not
    add libraries to the terminal path.
 8. **All code you add must be commented (Doxygen on every declaration), and all existing

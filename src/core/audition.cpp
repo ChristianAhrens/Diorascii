@@ -42,6 +42,8 @@ Needs needsOf(SoundId id) {
     case SoundId::DesertWormBellow: n.seconds = 5; break;
     case SoundId::AquariumBubbles: n.seconds = 6; break;
     case SoundId::AquariumWhale: n.seconds = 7; break;
+    case SoundId::AquariumKrakenGrowl: n.seconds = 4; break;
+    case SoundId::AquariumSubMachinery: n.seconds = 8; break;
     default: break;
   }
   return n;
@@ -61,7 +63,8 @@ void drive(SoundId id, const AuditionRequest& r, AmbientParams& p, std::vector<S
     case SoundId::DesertWormGrowl: p.storm = level; break;
     case SoundId::ForestFlood:
     case SoundId::AquariumSubHiss:
-    case SoundId::AquariumSubBubbles:
+    case SoundId::AquariumSubRotor:
+    case SoundId::AquariumSubMachinery:
     case SoundId::DesertHelicopter:
     case SoundId::MoonBigMeteor:
     case SoundId::MountainsYetiSteps:

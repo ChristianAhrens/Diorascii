@@ -87,7 +87,8 @@ composition; it plays once and exits. Built with a later object-based renderer i
 [sound-audition.md](sound-audition.md)); stems and separate outputs are not built.
 
 **2026-12-23** The owner listened to every forest and aquarium sound with `--sound` and sent notes. The forest was reworked first (wind, rain, the
-lightning crack, the crackle that joins it to the rumble, the flood; crickets unchanged); the other scenes follow when the owner sends notes.
+lightning crack, the crackle that joins it to the rumble, the flood; crickets unchanged) and then the aquarium (no water bed, a harmonic whale phrase, a
+lion-like kraken growl and a fang-snap bite, a submarine with rotor, low hiss and machinery); the other scenes follow when the owner sends notes.
 Tool added on the way: `diorascii_tests --print-golden-switch` regenerates the scene-change golden table.
 
 ## What was not done, on purpose

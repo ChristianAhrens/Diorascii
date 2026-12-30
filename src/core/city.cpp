@@ -181,8 +181,11 @@ bool World::stepBuildings(double dt) {
       level = std::max(level, now);
       smokePuffs_ += 6.0 * now * dt;  // smoke billows up from the roof
       for (; smokePuffs_ >= 1; smokePuffs_ -= 1) {
-        spawnEffect("smoke", b.x + rng_.range(0, std::max(b.w - 3, 1)), seabedY_ - b.h - rng_.range(0, 3), 4,
-                    rng_.range(0.5, 2.0), -rng_.range(1.2, 2.6));
+        const double x = b.x + rng_.range(0, std::max(b.w - 3, 1));
+        const double y = seabedY_ - b.h - rng_.range(0, 3);
+        const double vx = rng_.range(0.5, 2.0);
+        const double vy = -rng_.range(1.2, 2.6);
+        spawnEffect("smoke", x, y, 4, vx, vy);
       }
       if (b.timer >= kBurn) {
         b.state = blazeFails_ ? Building::State::Ruin : Building::State::Scaffold;
@@ -191,8 +194,11 @@ bool World::stepBuildings(double dt) {
       }
     } else if (b.state == Building::State::Ruin) {
       if (b.timer < 14.0 && rng_.chance(2.0 * (1.0 - b.timer / 14.0) * dt)) {  // the ruin smoulders for a while
-        spawnEffect("smoke", b.x + rng_.range(0, std::max(b.w - 3, 1)), seabedY_ - std::max(2, b.h / 6) - rng_.range(0, 2), 4,
-                    rng_.range(-0.5, 0.5), -rng_.range(0.8, 1.6));
+        const double x = b.x + rng_.range(0, std::max(b.w - 3, 1));
+        const double y = seabedY_ - std::max(2, b.h / 6) - rng_.range(0, 2);
+        const double vx = rng_.range(-0.5, 0.5);
+        const double vy = -rng_.range(0.8, 1.6);
+        spawnEffect("smoke", x, y, 4, vx, vy);
       }
       if (b.timer >= kRuin && !b.hold) {  // after a long while the rebuilding starts
         b.state = Building::State::Scaffold;
@@ -218,8 +224,11 @@ void World::ruinBuilding(int idx) {
   b.timer = 0;
   if (std::find(blazeBuildings_.begin(), blazeBuildings_.end(), idx) == blazeBuildings_.end()) blazeBuildings_.push_back(idx);
   for (int i = 0; i < 7; ++i) {  // dust and smoke billow up as it comes down
-    spawnEffect("smoke", b.x + rng_.range(0, std::max(b.w - 3, 1)), seabedY_ - b.h * rng_.range(0.1, 0.9), 4,
-                rng_.range(-3.0, 3.0), -rng_.range(0.5, 2.5));
+    const double x = b.x + rng_.range(0, std::max(b.w - 3, 1));
+    const double y = seabedY_ - b.h * rng_.range(0.1, 0.9);
+    const double vx = rng_.range(-3.0, 3.0);
+    const double vy = -rng_.range(0.5, 2.5);
+    spawnEffect("smoke", x, y, 4, vx, vy);
   }
 }
 

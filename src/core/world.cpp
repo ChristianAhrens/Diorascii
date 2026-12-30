@@ -81,12 +81,15 @@ void blit(Frame& out, const Entity& e, Style style, const Light& l, int maxRow, 
     const Rgb c = maskColor(m, e);
     return e.glow ? c : shade(c, l);
   };
+  const int sh = e.sprite->height(), sw = e.sprite->width();
   for (int r = 0; r < e.height(); ++r) {
     for (int c = 0; c < e.width(); ++c) {
       const int px = ox + c, py = oy + r;
       if (!out.inBounds(px, py) || py >= maxRow) continue;
       if (hideBelow && py >= (*hideBelow)[static_cast<size_t>(px)]) continue;  // behind the mountain
-      const char32_t ch = f.art[r][c], m = f.mask[r][c];
+      // A grown entity shows its art enlarged: every cell is taken from the one of the sprite it lies over.
+      const int sr = e.growth == 1.0 ? r : std::min(sh - 1, r * sh / e.height()), sc = e.growth == 1.0 ? c : std::min(sw - 1, c * sw / e.width());
+      const char32_t ch = f.art[sr][sc], m = f.mask[sr][sc];
       Cell& cell = out.at(px, py);
       if (ch == U' ') {
         if (m == U' ') continue;
@@ -350,15 +353,30 @@ void chase(Entity& e, World& w, double dt) {
 
 /// A tornado: crosses the scene weaving a little, whirls sand up from its foot and throws every
 /// animal it meets into the air. Scenery that does not move and sleeping animals are left alone.
+/// A creature that swallows tornadoes (the sandworm) is not thrown: it swallows the funnel instead,
+/// which is gone, and grows by it.
 void twister(Entity& e, World& w, double dt) {
   e.x += (e.vx + 1.8 * std::sin(e.age * 1.3 + e.phase)) * dt;
   if ((e.vx > 0 && e.x > w.width()) || (e.vx < 0 && e.x + e.width() < 0)) e.dead = true;
   for (auto& other : w.entities()) {
     Entity& o = *other;
     if (&o == &e || o.dead || o.flung || !o.grounded || o.vx == 0 || o.tag == "tornado") continue;
-    if (w.isAsleep(o)) continue;
+    const bool eater = !o.swallows.empty() && o.swallows == e.tag;
+    if (!eater && w.isAsleep(o)) continue;
     const double overlap = std::min(o.x + o.width(), e.x + e.width() - 1.0) - std::max(o.x, e.x + 1.0);
     if (overlap <= 0 || o.y + o.height() <= e.y) continue;  // not in the funnel's path
+    if (eater) {  // swallowed whole: the funnel is gone in a burst of sand and the eater is bigger for it
+      o.grow(o.swallowGrowth);
+      w.noteSwallowed();
+      for (int i = 0; i < 8; ++i) {
+        const double x = e.x + w.rng().range(0, e.width());
+        const double vx = w.rng().range(-6, 6);
+        const double vy = -w.rng().range(2, 8);
+        w.spawnEffect("sandspray", x, e.y + e.height() - 1, o.z - 1, vx, vy);
+      }
+      e.dead = true;
+      return;
+    }
     // Up and away: the rise is a random height up to most of the sky, the sideways kick spins it out.
     const double rise = w.rng().range(5.0, std::max(6.0, std::min(16.0, w.height() * 0.6)));
     o.flungVx = o.vx;
@@ -366,14 +384,17 @@ void twister(Entity& e, World& w, double dt) {
     o.vy = -std::sqrt(2 * w.gravity() * rise);
     o.flung = true;
     for (int i = 0; i < 4; ++i) {
-      w.spawnEffect("sandspray", o.x + w.rng().range(0, o.width()), o.y + o.height() - 1, o.z - 1,
-                    w.rng().range(-5, 5), -w.rng().range(2, 6));
+      const double x = o.x + w.rng().range(0, o.width());
+      const double vx = w.rng().range(-5, 5);
+      const double vy = -w.rng().range(2, 6);
+      w.spawnEffect("sandspray", x, o.y + o.height() - 1, o.z - 1, vx, vy);
     }
   }
   if (w.rng().chance(16 * dt)) {
     const double foot = e.x + e.width() / 2.0 + w.rng().range(-2, 2);
-    w.spawnEffect("sandspray", foot, e.y + e.height() - 1, e.z - 1, w.rng().range(-7, 7),
-                  -w.rng().range(3, 9));
+    const double vx = w.rng().range(-7, 7);
+    const double vy = -w.rng().range(3, 9);
+    w.spawnEffect("sandspray", foot, e.y + e.height() - 1, e.z - 1, vx, vy);
   }
 }
 
@@ -520,6 +541,9 @@ void applyProps(Entity& e, const Props& p, Rng& rng) {
   e.lashColor = p.color("lash-color", e.lashColor);
   e.lashShot = p.str("lash-shot", "no") == "yes";
   e.wipes = p.str("wipes", "life");
+  e.swallows = p.str("swallows");
+  e.swallowGrowth = std::max(p.num("swallow-growth", 0.25), 0.0);
+  e.maxGrowth = std::max(p.num("max-growth", 2.0), 1.0);
   const std::string mode = p.str("strike-mode", "centre");
   e.strikeMode = mode == "sweep" ? Entity::StrikeMode::Sweep : mode == "devour" ? Entity::StrikeMode::Devour : Entity::StrikeMode::Centre;
   e.strikeEffect = p.str("strike-effect", "flash");
@@ -1287,11 +1311,15 @@ void World::spawnWeather(double dt) {
     if (wind) {  // grains enter at the upwind edge and sweep across the whole scene
       const auto [vmin, vmax] = sprite->props().range("speed", {22, 38});
       const auto [fmin, fmax] = sprite->props().range("fall", {-1.5, 1.5});  // snow also settles
-      spawnEffect(particle, stormDir_ > 0 ? -1 : w_, rng_.range(0, h_), 1, stormDir_ * rng_.range(vmin, vmax),
-                  rng_.range(fmin, fmax));
+      const double y = rng_.range(0, h_);
+      const double vx = stormDir_ * rng_.range(vmin, vmax);
+      const double vy = rng_.range(fmin, fmax);
+      spawnEffect(particle, stormDir_ > 0 ? -1 : w_, y, 1, vx, vy);
       continue;
     }
-    Entity* e = spawnEffect(particle, rng_.range(-4, w_), -1, 1, 3.0, 14 + rng_.range(-2, 3));
+    const double dropX = rng_.range(-4, w_);
+    const double dropVy = 14 + rng_.range(-2, 3);
+    Entity* e = spawnEffect(particle, dropX, -1, 1, 3.0, dropVy);
     // Drops land at random depths on the ground, so the rain reaches the bank and the river.
     if (e) e->anchorY = rng_.rangeInt(std::min(seabedY_, h_ - 1), h_ - 1);
   }
@@ -1333,8 +1361,11 @@ void World::impactAt(double cx) {
     ++destroyed_;
     const int pieces = std::clamp(e->width() * e->height() / 5, 4, 14);
     for (int i = 0; i < pieces; ++i) {
-      spawnEffect("debris", e->x + rng_.range(0, e->width()), e->y + rng_.range(0, e->height()), 1,
-                  rng_.range(-5, 5), -rng_.range(1.5, 5));
+      const double x = e->x + rng_.range(0, e->width());
+      const double y = e->y + rng_.range(0, e->height());
+      const double vx = rng_.range(-5, 5);
+      const double vy = -rng_.range(1.5, 5);
+      spawnEffect("debris", x, y, 1, vx, vy);
     }
   }
 
@@ -1343,10 +1374,16 @@ void World::impactAt(double cx) {
     spawnEffect("flash", c - flash->width() / 2.0, seabedY_ - flash->height(), 1, 0, 0);
   }
   for (int i = 0; i < 14; ++i) {
-    spawnEffect("debris", c + rng_.range(-1, 1), seabedY_ - 1, 1, rng_.range(-6, 6), -rng_.range(2, 5.5));
+    const double x = c + rng_.range(-1, 1);
+    const double vx = rng_.range(-6, 6);
+    const double vy = -rng_.range(2, 5.5);
+    spawnEffect("debris", x, seabedY_ - 1, 1, vx, vy);
   }
   for (int i = 0; i < 18; ++i) {
-    spawnEffect("dust", c + rng_.range(-hw, hw), seabedY_ - 1, 1, rng_.range(-3, 3), -rng_.range(0.5, 2.5));
+    const double x = c + rng_.range(-hw, hw);
+    const double vx = rng_.range(-3, 3);
+    const double vy = -rng_.range(0.5, 2.5);
+    spawnEffect("dust", x, seabedY_ - 1, 1, vx, vy);
   }
 }
 
@@ -1774,8 +1811,11 @@ void World::slideStep(Entity& e, double dt) {
     slideY_ = slide_.y0;
     slide_.puffs += 6 * dt;
     for (; slide_.puffs >= 1; slide_.puffs -= 1) {
-      spawnEffect("snowpuff", slide_.x0 + rng_.range(-3, 3), slide_.y0 + rng_.range(0, 2), 1,
-                  rng_.range(-1.5, 1.5), -rng_.range(0.5, 1.5));
+      const double x = slide_.x0 + rng_.range(-3, 3);
+      const double y = slide_.y0 + rng_.range(0, 2);
+      const double vx = rng_.range(-1.5, 1.5);
+      const double vy = -rng_.range(0.5, 1.5);
+      spawnEffect("snowpuff", x, y, 1, vx, vy);
     }
     return;
   }
@@ -1810,12 +1850,18 @@ void World::slideStep(Entity& e, double dt) {
     // Powder billows up around the head, and rock and uprooted trees tumble out of the forest.
     slide_.puffs += 36 * dt;
     for (; slide_.puffs >= 1; slide_.puffs -= 1) {
-      spawnEffect("snowpuff", cx + rng_.range(-hw, hw), slide_.head - rng_.range(0, 3), 1,
-                  rng_.range(-3, 3), -rng_.range(0.5, 3));
+      const double x = cx + rng_.range(-hw, hw);
+      const double y = slide_.head - rng_.range(0, 3);
+      const double vx = rng_.range(-3, 3);
+      const double vy = -rng_.range(0.5, 3);
+      spawnEffect("snowpuff", x, y, 1, vx, vy);
     }
     const Zone here = zoneAt(static_cast<int>(std::lround(cx)), static_cast<int>(slide_.head));
     if (here != Zone::Snow && rng_.chance(14 * dt)) {
-      spawnEffect("debris", cx + rng_.range(-hw, hw), slide_.head - 1, 1, rng_.range(-5, 5), -rng_.range(1.5, 4));
+      const double x = cx + rng_.range(-hw, hw);
+      const double vx = rng_.range(-5, 5);
+      const double vy = -rng_.range(1.5, 4);
+      spawnEffect("debris", x, slide_.head - 1, 1, vx, vy);
     }
     slide_.lastHead = slide_.head;
     slideLevel_ = 1.0;
@@ -1829,8 +1875,11 @@ void World::slideStep(Entity& e, double dt) {
   slideLevel_ = std::max(0.0, 1.0 - since / kSettle);
   slide_.puffs += 14 * (1 - since / kSettle) * dt;
   for (; slide_.puffs >= 1; slide_.puffs -= 1) {
-    spawnEffect("snowpuff", e.x + rng_.range(0, e.width()), bottom - rng_.range(0, 4), 1,
-                rng_.range(-3, 3), -rng_.range(0.5, 2.5));
+    const double x = e.x + rng_.range(0, e.width());
+    const double y = bottom - rng_.range(0, 4);
+    const double vx = rng_.range(-3, 3);
+    const double vy = -rng_.range(0.5, 2.5);
+    spawnEffect("snowpuff", x, y, 1, vx, vy);
   }
   if (since > kSettle) {
     slide_.active = false;

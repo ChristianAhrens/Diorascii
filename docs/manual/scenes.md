@@ -123,7 +123,8 @@ Dunes with cacti, an oasis (its pond is small, medium or big and lies in a diffe
   seconds while the sky turns ochre. A tornado crosses the scene instead, whirls up sand and throws every animal in its
   path into the air; they land dazed and walk on. Pressing again during a tornado adds the sandstorm.
 - **Sandworm** (`x`): a huge banded worm crawls through the dunes and lashes out a tongue at the animals on the ground
-  ahead of it, swallowing each one it reaches (what flies is spared).
+  ahead of it, swallowing each one it reaches (what flies is spared). A tornado that crosses its path is swallowed
+  too, and the worm grows by a quarter for each one.
 - **Poachers** (`X`): a helicopter flies after the closest animal, hovers over it and shoots down everything alive, one
   animal after the other, with tracer lines and rifle cracks. When nothing is left it leaves, and the animals return later.
 

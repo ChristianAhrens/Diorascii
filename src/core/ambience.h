@@ -160,6 +160,8 @@ class Ambience {
     double start = 0, gain = 0;
     bool strike = false;  ///< lightning overhead: adds a sharp, crackling snap
     double swellAt[3] = {}, swellGain[3] = {};
+    /// The crackle that leads the crack into the rumble: bright bursts that grow darker and sparser.
+    double tearAt[5] = {}, tearGain[5] = {}, tearTau[5] = {};
   };
   /// Schedules a clap `delay` seconds from now with the given loudness (0 to 1).
   void clap(double delay, double gain, bool strike = false);
@@ -178,10 +180,10 @@ class Ambience {
   void mountainSample(const AmbientParams& p, float out[kMaxChannels]);
   /// One sample of the second catastrophe of the current scene, per bed chain (silent without one).
   void menaceSample(const AmbientParams& p, float out[kMaxChannels]);
-  /// Thunder envelopes at the current time, summed over all claps: a sharp crack and a rumble, `[0]` of the
-  /// lightning strikes and `[1]` of the far claps, and the strikes' snap. `strikeLive` is true while a strike is
-  /// pending or still ringing.
-  void thunderLevels(float crack[2], float rumble[2], float& snap, bool& strikeLive) const;
+  /// Thunder envelopes at the current time, summed over all claps: a sharp crack, the crackle after it that leads into the
+  /// rumble, and the rumble, `[0]` of the lightning strikes and `[1]` of the far claps, and the strikes' snap with the age of the newest (seconds). `crack[1]` is the far claps' snap (the strike's crack, from a distance), `farAge` the age of the newest. `strikeLive`
+  /// is true while a strike is pending or still ringing.
+  void thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, float& snapAge, float& farAge, bool& strikeLive) const;
 
   /// Chooses which bed chain each output channel plays, derives the per-chain levels of every
   /// scene, and glides to the new choice.
@@ -331,7 +333,17 @@ class Ambience {
   double gustPhaseA_ = 0, gustPhaseB_ = 0;  ///< phases of the two slow gust swells (they speed up with rain)
   float wander_ = 0;          ///< slow random drift that keeps gusts irregular
   float rainLow_[kMaxChannels] = {};
-  float snapLow_[kMaxChannels] = {}, snapBand_[kMaxChannels] = {};  ///< resonator that the crack's clicks ring, per channel
+  float snapPink_[3] = {};                 ///< the three poles of the pink-noise filter of the strike's roar
+  float shotPink_[3] = {};                 ///< the pink-noise filter of the rifle shots' crack
+  float shotLow_ = 0;                      ///< its low-pass state that leaves the bright part
+  float farPink_[3] = {};                  ///< the same pink-noise filter for the far claps' crack
+  float farSnapLow_ = 0, farSnapTop_[2] = {};                ///< and its low-pass state
+  float snapLow_ = 0, snapTop_[2] = {};                      ///< low-pass state that is taken off the snap's noise to leave its bright part
+  float tearLow_[kMaxChannels] = {};       ///< low end that is taken off the crack's noise to leave the crackle, per channel
+  float windHum_[kMaxChannels][2] = {};    ///< low-pass and band-pass state of the calm wind's soft hum, per channel
+  float rainMid_[kMaxChannels][2] = {};    ///< two low-pass stages of the rain's body, per channel
+  float rainPatter_[kMaxChannels][2] = {}; ///< two low-pass stages of the rain's patter, per channel
+  float floodMid_[kMaxChannels][2] = {};   ///< two low-pass stages that give the flood's gurgling band, per channel
   float crackLow_[kMaxChannels] = {}, rumbleLow_[kMaxChannels][2] = {};  ///< thunder filter state, per channel
   Thunder thunder_[3];                              ///< claps under way or waiting (start 0 = free)
   float storm_ = 0, roll_ = 0;  ///< smoothed storm proximity; slow random roll of the distant rumble
@@ -346,22 +358,33 @@ class Ambience {
     SoundId sound = SoundId::AquariumBubbles;  ///< bubbles, nibbles and the submarine's gas share the slots
   };
   Bubble bubbles_[10];
-  float lowHum_, lowMuffle_, lowDeep_;              ///< aquarium filter coefficients
+  float lowDeep_;                                   ///< filter coefficient of the worm's growl
   double nextBubble_ = 0;                           ///< when the next random bubble rises
-  float waterLow_[kMaxChannels][2] = {}, muffleLow_[kMaxChannels] = {};   ///< the deep hum and the muffled flow, per ear
-  float deepLow_[kMaxChannels][2] = {};                        ///< the growl of something huge, per ear
+  float deepLow_[kMaxChannels][2] = {};                        ///< the growl of the sandworm, per ear
   float whale_ = 0;                                 ///< smoothed whale proximity
   double nextSong_ = 0;                             ///< when the whale sings next (0 = not planned)
-  /// A whale phrase: a long, gliding moan with a faint overtone.
+  /// A whale phrase: one or two units, each a long, almost pure moan (after a recording: harmonics 35 dB down, no vibrato) that swells slowly,
+  /// glides between 135 and 215 Hz and fades faster than it swelled.
   struct Song {
+    /// One unit of the phrase.
+    struct Unit {
+      double at = 0, len = 0;          ///< start within the phrase and length, in seconds
+      float f[4] = {150, 150, 150, 150};  ///< pitch at the start, a third, two thirds and the end of the unit, in Hz
+    };
     double start = 0, dur = 0;
-    float f0 = 100, pan = 0.5f;
+    float pan = 0.5f;
     double phase = 0;
+    int units = 0;
+    Unit unit[2];
   } song_;
+  float whaleLow_[2] = {};                          ///< two low-pass stages that put the song under water
+  float lowWhale_;                                  ///< filter coefficient of the song
   unsigned seenNibbles_ = 0;
   bool nibblesSynced_ = false;
 
-  float desertLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the desert wind, per ear
+  double wormPhase_ = 0, wormTrem_ = 0, roarTrem_ = 0;  ///< phases of the worm's drone, of its tremble and of the bellow's tremble
+  float desertLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the desert wind's soft body, per ear
+  float howl_[kMaxChannels][2] = {};       ///< low-pass and band-pass state of the desert wind's howl (a resonance), per ear
   float sandLow_[kMaxChannels][2] = {};    ///< band limits of the hiss of blown sand (low cut, high cut), per ear
   float tornadoLow_[kMaxChannels][2] = {}; ///< the roar of a tornado, per ear
   float tornado_ = 0;           ///< smoothed tornado proximity
@@ -418,17 +441,30 @@ class Ambience {
   };
   Crunch crunches_[4];
   float crunchLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the crunch, per chain
-  float lowCrunch_;                   ///< filter coefficient of the crunch
-  /// A muffled gulp of the kraken swallowing something: two glugs in a row.
+  float crunchTop_[kMaxChannels][3] = {};  ///< three low-pass stages that make the crunch (about 800 Hz), per chain
+  float lowCrunch_, lowCrunchTop_;    ///< filter coefficients of the crunch
+  /// The kraken's gulp: a tick of its jaws and four muffled glugs.
   struct Gulp {
     double start = 0;
     float pitch = 1;
     bool used = false;
   };
   Gulp gulps_[4];
-  double gulpPhase_ = 0;              ///< phase of the glug's tone
-  float gulpLow_[2] = {};             ///< two low-pass stages that muffle the gulp
-  float lowGulp_;                     ///< filter coefficient of the gulp
+  /// The voice of the kraken: a train of glottal pulses (every second one weaker when it is rough) through three resonances, which
+  /// gives a lion's growl, only far lower.
+  struct KrakenVoice {
+    double phase = 0;                 ///< position within the current pulse, 0 to 1
+    unsigned cycle = 0;               ///< number of pulses so far
+    float res[3][2] = {};             ///< state of the three resonances (low-pass and band-pass)
+    float low[2] = {};                ///< two low-pass stages of the output
+    float gravel = 0;                 ///< low-passed noise that roughens the voice
+  };
+  /// One sample of `v` at the pulse rate `f0` Hz; `rough` (0 to 1) makes every second pulse weaker, `gravel` (0 to 1) mixes in noise.
+  float krakenVoice(KrakenVoice& v, double f0, float rough, float gravel);
+  KrakenVoice growlVoice_;            ///< the growl of the kraken
+  float krakenRes_[3];                ///< resonance frequencies of the voice as filter coefficients
+  float lowKraken_, lowGravel_;       ///< output and noise low-pass coefficients of the voice
+  double growlStart_ = -10, growlDur_ = 0, nextGrowl_ = 0;  ///< the growl now under way and when the next one comes (0 = not planned)
   unsigned seenCrushes_ = 0;
   bool crushesSynced_ = false;
   /// A muffled squeal of an animal in an avalanche.
@@ -482,12 +518,33 @@ class Ambience {
   float flames_ = 0, wingedNear_ = 0;  ///< smoothed strength of the fire streams, and proximity of the winged monster
   float flameLo_[kMaxChannels] = {}, flameHi_[kMaxChannels] = {};  ///< the two low-pass stages whose difference is the roar of fire, per ear
   float lowFlameTop_, lowFlameBottom_;       ///< their coefficients
+  float flameRip_[kMaxChannels][2] = {};     ///< two low-pass stages that make the ripping of the fire (uneven, about 160 Hz), per ear
+  float lowFlameRip_ = 0;                    ///< their coefficient
   float flameWander_ = 0;                    ///< slow, uneven swelling of the roar
   double menacePhase_[2] = {};      ///< phases of its tones (the roar, the whine)
+  double menaceTrem_ = 0;           ///< phase of the roar's tremble
+  double menaceMod_ = 0;            ///< phase of the screech's inharmonic modulator
+  float screechJitter_ = 0;         ///< slow random wobble in the screech's pitch
+  float screechTone_ = 0;           ///< low-pass state of the screech's tone
+  float screechHiss_ = 0;           ///< low-pass state that leaves the bright part of the screech's breath
+  float roarGrit_[2] = {};          ///< two low-pass stages that make the lizard's throat noise
+  float roarGritCoef_ = 0;          ///< their coefficient (about 260 Hz)
   float menaceLow_[kMaxChannels][2] = {};      ///< low-pass stages of its noise, per ear
   float menaceHigh_[kMaxChannels] = {};        ///< what the hiss and the rush take away, per ear
+  float hissLow_[kMaxChannels] = {};  ///< second low-pass stage of the submarine's hiss, per ear
+  double rotorPhase_ = 0;           ///< phase of the propeller's blade rate
+  float creakRes_[2] = {};          ///< state of the resonance that the hull's stick-slip clicks excite
+  float machLow_ = 0;               ///< low-pass state that muffles the machinery
+  float lowMachinery_;              ///< its filter coefficient (the ping is not muffled)
+  /// What the submarine's machinery does now and then: a sonar ping with its echo, a hull creak, or a valve clank and a pump.
+  struct Machine {
+    double next = 0;                ///< when the next one comes (0 = not planned)
+    int kind = 0;                   ///< 0 ping, 1 creak, 2 clank
+    double at = -10, hz = 0, dur = 0;  ///< when it began, its pitch and length
+    int sequence = 0;               ///< during an audition: which kind comes next (1 to 3), 0 when it is random
+  } mach_;
   float lowHiss_, lowThump_;        ///< coefficients of the hiss and of the low stages
-  float lowFlood_, lowFloodTop_;    ///< coefficients of the flood's rush
+  float lowFloodMid_;               ///< coefficient of the flood's gurgling band (the corner is about 480 Hz)
   float lowChop_;                   ///< coefficient of the rotor's chop
   double nextMenaceRoar_ = 0;       ///< when the creature roars next (0 = not planned)
   double menaceRoarStart_ = -10, menaceRoarDur_ = 1.5;  ///< the current roar

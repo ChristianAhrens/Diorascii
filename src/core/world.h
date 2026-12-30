@@ -2,7 +2,9 @@
 /// @brief The simulation: entities, behaviors, layout and rendering.
 
 #pragma once
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -202,10 +204,33 @@ struct Entity {
   /// Called after removal, for example to spawn a replacement.
   std::function<void(World&)> onDeath;
 
-  /// Sprite width in cells.
-  int width() const { return sprite->width(); }
-  /// Sprite height in cells.
-  int height() const { return sprite->height(); }
+  /// What it swallows whole when it meets it: the tag of a creature (the sandworm's `swallows: tornado`), or empty.
+  std::string swallows;
+  /// How much bigger a swallowed thing makes it, as a share of its drawn size (header `swallow-growth`).
+  double swallowGrowth = 0.25;
+  /// The largest size it grows to, as a multiple of its drawn size (header `max-growth`).
+  double maxGrowth = 2.0;
+  /// How many times bigger than its sprite it is drawn (1 = as drawn). See grow().
+  double growth = 1.0;
+  /// Width in cells: the sprite's, times its growth.
+  int width() const { return growth == 1.0 ? sprite->width() : std::max(1, static_cast<int>(std::lround(sprite->width() * growth))); }
+  /// Height in cells: the sprite's, times its growth.
+  int height() const { return growth == 1.0 ? sprite->height() : std::max(1, static_cast<int>(std::lround(sprite->height() * growth))); }
+  /// Makes it `add` (a share of its drawn size) bigger, up to `maxGrowth`. The feet stay on the ground and the front
+  /// where it was, so it grows up and backwards; its mouth moves with it.
+  /// @return true if it grew (false when it is already as big as it gets)
+  bool grow(double add) {
+    const double next = std::min(maxGrowth, growth + add);
+    if (next <= growth + 1e-9) return false;
+    const int oldW = width(), oldH = height();
+    const double scale = next / growth;
+    growth = next;
+    y -= height() - oldH;
+    anchorY -= height() - oldH;
+    if (movingRight()) x -= width() - oldW;
+    mouthRow = static_cast<int>(std::lround(mouthRow * scale));
+    return true;
+  }
   /// True if it travels towards the right edge.
   bool movingRight() const { return facesRight ? !mirrored : mirrored; }
 };
@@ -422,6 +447,10 @@ class World {
   size_t tongueCount() const { return tongues_.size(); }
   /// How many things devouring catastrophes (the sandworm, the kraken) have crushed so far; sound follows each.
   unsigned crushCount() const { return crushes_; }
+  /// How many tornadoes a creature (the sandworm) has swallowed so far.
+  unsigned swallowedCount() const { return swallowed_; }
+  /// Notes that a creature swallowed a tornado.
+  void noteSwallowed() { ++swallowed_; }
   /// Counts things crushed by a devouring catastrophe, and records the sound at the point `cx`, `cy`
   /// (cells) of layer `z`. Called by the `catastrophe` behavior and by tongues.
   void noteCrushed(size_t n, double cx, double cy, int z) {
@@ -742,7 +771,7 @@ class World {
   /// The id given to the next entity that joins the world.
   uint64_t nextId_ = 0;
   /// Counters behind crushCount() and squealCount().
-  unsigned crushes_ = 0, squeals_ = 0, shots_ = 0;
+  unsigned crushes_ = 0, squeals_ = 0, shots_ = 0, swallowed_ = 0;
   std::vector<SoundEvent> events_;  ///< sound events not yet taken (see emit())
   /// How loud the avalanche is right now.
   double slideLevel_ = 0;

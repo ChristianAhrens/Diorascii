@@ -160,6 +160,10 @@ class Ambience {
     double start = 0, gain = 0;
     bool strike = false;  ///< lightning overhead: adds a sharp, crackling snap
     double swellAt[3] = {}, swellGain[3] = {};
+    /// The snap's sub-bursts after the first crack (when, how hard, how fast each dies away): the tearing of the air.
+    double burstAt[4] = {}, burstGain[4] = {}, burstTau[4] = {};
+    /// The crackle that leads the crack into the rumble: bright bursts that grow darker and sparser.
+    double tearAt[5] = {}, tearGain[5] = {}, tearTau[5] = {};
   };
   /// Schedules a clap `delay` seconds from now with the given loudness (0 to 1).
   void clap(double delay, double gain, bool strike = false);
@@ -178,10 +182,10 @@ class Ambience {
   void mountainSample(const AmbientParams& p, float out[kMaxChannels]);
   /// One sample of the second catastrophe of the current scene, per bed chain (silent without one).
   void menaceSample(const AmbientParams& p, float out[kMaxChannels]);
-  /// Thunder envelopes at the current time, summed over all claps: a sharp crack and a rumble, `[0]` of the
-  /// lightning strikes and `[1]` of the far claps, and the strikes' snap. `strikeLive` is true while a strike is
-  /// pending or still ringing.
-  void thunderLevels(float crack[2], float rumble[2], float& snap, bool& strikeLive) const;
+  /// Thunder envelopes at the current time, summed over all claps: a sharp crack, the crackle after it that leads into the
+  /// rumble, and the rumble, `[0]` of the lightning strikes and `[1]` of the far claps, and the strikes' snap. `strikeLive`
+  /// is true while a strike is pending or still ringing.
+  void thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, bool& strikeLive) const;
 
   /// Chooses which bed chain each output channel plays, derives the per-chain levels of every
   /// scene, and glides to the new choice.
@@ -331,7 +335,12 @@ class Ambience {
   double gustPhaseA_ = 0, gustPhaseB_ = 0;  ///< phases of the two slow gust swells (they speed up with rain)
   float wander_ = 0;          ///< slow random drift that keeps gusts irregular
   float rainLow_[kMaxChannels] = {};
-  float snapLow_[kMaxChannels] = {}, snapBand_[kMaxChannels] = {};  ///< resonator that the crack's clicks ring, per channel
+  float snapLow_ = 0, snapTop_[2] = {};                      ///< low-pass state that is taken off the snap's noise to leave its bright part
+  float tearLow_[kMaxChannels] = {};       ///< low end that is taken off the crack's noise to leave the crackle, per channel
+  float windHum_[kMaxChannels][2] = {};    ///< low-pass and band-pass state of the calm wind's soft hum, per channel
+  float rainMid_[kMaxChannels][2] = {};    ///< two low-pass stages of the rain's body, per channel
+  float rainPatter_[kMaxChannels][2] = {}; ///< two low-pass stages of the rain's patter, per channel
+  float floodMid_[kMaxChannels][2] = {};   ///< two low-pass stages that give the flood's gurgling band, per channel
   float crackLow_[kMaxChannels] = {}, rumbleLow_[kMaxChannels][2] = {};  ///< thunder filter state, per channel
   Thunder thunder_[3];                              ///< claps under way or waiting (start 0 = free)
   float storm_ = 0, roll_ = 0;  ///< smoothed storm proximity; slow random roll of the distant rumble
@@ -487,7 +496,7 @@ class Ambience {
   float menaceLow_[kMaxChannels][2] = {};      ///< low-pass stages of its noise, per ear
   float menaceHigh_[kMaxChannels] = {};        ///< what the hiss and the rush take away, per ear
   float lowHiss_, lowThump_;        ///< coefficients of the hiss and of the low stages
-  float lowFlood_, lowFloodTop_;    ///< coefficients of the flood's rush
+  float lowFloodMid_;               ///< coefficient of the flood's gurgling band (the corner is about 480 Hz)
   float lowChop_;                   ///< coefficient of the rotor's chop
   double nextMenaceRoar_ = 0;       ///< when the creature roars next (0 = not planned)
   double menaceRoarStart_ = -10, menaceRoarDur_ = 1.5;  ///< the current roar

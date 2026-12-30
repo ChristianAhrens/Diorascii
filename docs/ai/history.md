@@ -86,6 +86,10 @@ sound and plays chosen ones through the same stereo or immersive path as the app
 composition; it plays once and exits. Built with a later object-based renderer in mind (stable sound ids, see
 [sound-audition.md](sound-audition.md)); stems and separate outputs are not built.
 
+**2026-12-23** The owner listened to every forest and aquarium sound with `--sound` and sent notes. The forest was reworked first (wind, rain, the
+lightning crack, the crackle that joins it to the rumble, the flood; crickets unchanged); the other scenes follow when the owner sends notes.
+Tool added on the way: `diorascii_tests --print-golden-switch` regenerates the scene-change golden table.
+
 ## What was not done, on purpose
 
 - No classic mode, no curses backend, no scripting layer, no ECS.

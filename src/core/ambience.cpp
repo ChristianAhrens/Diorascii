@@ -49,28 +49,51 @@ void Ambience::clap(double delay, double gain, bool strike) {
   th.start = t_ + delay;
   th.gain = gain;
   th.strike = strike;
-  // The rumble of a strike overhead rolls in after the crack has cleared.
-  const double lag = strike ? 0.32 : 0.0;
+  // The rumble of a strike overhead follows the crack at once, through the crackle that leads into it.
+  const double lag = strike ? 0.08 : 0.0;
   th.swellAt[0] = lag;
   th.swellAt[1] = lag + rng_.range(0.6, 1.4);
   th.swellAt[2] = lag + rng_.range(1.6, 2.8);
   th.swellGain[0] = 1.0;
   th.swellGain[1] = rng_.range(0.4, 0.8);
   th.swellGain[2] = rng_.range(0.2, 0.5);
+  // The air tears after the first crack: a few sharp sub-bursts, and a crackle that lasts about a second. (Drawn
+  // from the effects' dice, so that the timing of everything else is as it was.)
+  for (int i = 0; i < 4; ++i) {
+    th.burstAt[i] = 0.02 + 0.09 * i + fxRng_.range(0.0, 0.07);
+    th.burstGain[i] = (0.55 - 0.1 * i) * fxRng_.range(0.7, 1.2);
+    th.burstTau[i] = fxRng_.range(0.006, 0.018);
+  }
+  for (int i = 0; i < 5; ++i) {
+    th.tearAt[i] = 0.02 + 0.16 * i + fxRng_.range(0.0, 0.1);
+    th.tearGain[i] = std::pow(0.72, i) * fxRng_.range(0.7, 1.2);
+    th.tearTau[i] = fxRng_.range(0.05, 0.14);
+  }
 }
 
-void Ambience::thunderLevels(float crack[2], float rumble[2], float& snap, bool& strikeLive) const {
-  crack[0] = crack[1] = rumble[0] = rumble[1] = snap = 0;
+void Ambience::thunderLevels(float crack[2], float tear[2], float rumble[2], float& snap, bool& strikeLive) const {
+  crack[0] = crack[1] = tear[0] = tear[1] = rumble[0] = rumble[1] = snap = 0;
   strikeLive = false;
   for (const Thunder& th : thunder_) {
     const double t = t_ - th.start;
     if (th.strike && th.gain > 0 && t >= -1.0 && t <= 9.0) strikeLive = true;
     if (th.gain <= 0 || t < 0 || t > 9) continue;
     const int part = th.strike ? 0 : 1;  // a strike is heard where it struck, a far clap where the storm is
-    crack[part] += static_cast<float>(th.gain * std::exp(-t * 22.0));  // the sharp first crack
-    if (th.strike) {  // two snaps, matching the two quick flashes of the lightning
-      snap += static_cast<float>(th.gain * std::exp(-t * 17.0));
-      if (t > 0.22) snap += static_cast<float>(0.6 * th.gain * std::exp(-(t - 0.22) * 20.0));
+    // The first crack is sharp and dies away at once; a far clap has lost its edge on the way.
+    crack[part] += static_cast<float>(th.gain * std::exp(-t * (th.strike ? 30.0 : 8.0)));
+    if (th.strike && t < 1.0) {  // the snap: a crack with no run-up, then two quick flashes' worth of tearing
+      snap += static_cast<float>(th.gain * (1 - std::exp(-t / 0.0003)) * std::exp(-t / 0.012));
+      if (t > 0.22) snap += static_cast<float>(0.6 * th.gain * (1 - std::exp(-(t - 0.22) / 0.0003)) * std::exp(-(t - 0.22) / 0.015));
+      for (int i = 0; i < 4; ++i) {
+        const double s = t - th.burstAt[i];
+        if (s > 0) snap += static_cast<float>(th.gain * th.burstGain[i] * (1 - std::exp(-s / 0.0004)) * std::exp(-s / th.burstTau[i]));
+      }
+    }
+    if (t < 2.5) {
+      for (int i = 0; i < 5; ++i) {
+        const double s = t - th.tearAt[i];
+        if (s > 0) tear[part] += static_cast<float>(th.gain * th.tearGain[i] * (1 - std::exp(-s / 0.002)) * std::exp(-s / th.tearTau[i]));
+      }
     }
     for (int i = 0; i < 3; ++i) {  // rolling swells, each slowly fading
       const double s = t - th.swellAt[i];
@@ -160,8 +183,7 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   lowMoon_ = coeff(1.0f / 120.0f / 6.28f);
   lowRoar_ = coeff(1.0f / 420.0f / 6.28f);
   lowHiss_ = coeff(1.0f / 1100.0f / 6.28f);
-  lowFlood_ = coeff(1.0f / 420.0f / 6.28f);
-  lowFloodTop_ = coeff(1.0f / 2300.0f / 6.28f);
+  lowFloodMid_ = coeff(1.0f / 480.0f / 6.28f);
   lowChop_ = coeff(1.0f / 650.0f / 6.28f);
   lowThump_ = coeff(1.0f / 190.0f / 6.28f);
   lowFlameTop_ = coeff(1.0f / 2800.0f / 6.28f);
@@ -1200,11 +1222,17 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
                           (0.7f + 0.3f * static_cast<float>(std::sin(kTwoPi * 0.7 * t_ + ch)));
         break;
       }
-      case AmbientKind::Forest: {  // a flood: the deep roar of rushing water and the hiss of its surface
-        menaceHigh_[ch] += (n - menaceHigh_[ch]) * lowFloodTop_;
-        const float swell = 0.75f + 0.25f * static_cast<float>(std::sin(kTwoPi * 0.31 * t_ + 1.7 * ch));
-        menaceBus_[ch] += gate(SoundId::ForestFlood) * weight(kFlood, ch) * (menaceLow_[ch][1] * 3.2f + (n - menaceHigh_[ch]) * 0.06f + menaceHigh_[ch] * 0.28f) *
-                          0.55f * level * swell;  // the roar follows the front of the water
+      case AmbientKind::Forest: {  // a flood: the deep roar of rushing water, surging, and the gurgling and slapping of its turbulence above it
+        // (all of it below about 500 Hz: no hiss)
+        floodMid_[ch][0] += (n - floodMid_[ch][0]) * lowFloodMid_;
+        floodMid_[ch][1] += (floodMid_[ch][0] - floodMid_[ch][1]) * lowFloodMid_;
+        const double c = static_cast<double>(ch);
+        const float surge = 0.72f + 0.28f * static_cast<float>(std::sin(kTwoPi * 0.23 * t_ + 1.7 * c)) + 0.12f * static_cast<float>(std::sin(kTwoPi * 0.57 * t_ + 0.9 * c));
+        const float gurgle = std::clamp(0.3f + 0.7f * static_cast<float>(std::sin(kTwoPi * 3.1 * t_ + 2.1 * c + 1.4 * std::sin(kTwoPi * 0.4 * t_)) *
+                                                                         std::sin(kTwoPi * 5.3 * t_ + 1.3 * c + 1.0 * std::sin(kTwoPi * 0.9 * t_))), 0.0f, 1.0f);
+        const float band = floodMid_[ch][1] - menaceLow_[ch][1];  // about 190 to 480 Hz
+        menaceBus_[ch] += gate(SoundId::ForestFlood) * weight(kFlood, ch) * (menaceLow_[ch][1] * 3.2f * surge + band * 7.0f * gurgle) *
+                          0.42f * level;  // the roar follows the front of the water
         break;
       }
       case AmbientKind::Desert: {  // a helicopter: the chop of the rotor, placed at the helicopter
@@ -1295,15 +1323,14 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
   const float kPresence = coeff(0.6f), kRain = coeff(1.5f), kNight = coeff(3.0f), kVolume = coeff(0.05f), kStorm = coeff(2.0f), kSlide = coeff(0.4f), kFast = coeff(12.0f);
   const float lowRoll = coeff(1.0f / 0.35f / 6.28f);
   const float rollScale = 1.0f / (0.577f * std::sqrt(lowRoll / 2.0f));
-  const float lowRain = coeff(1.0f / 2500.0f / 6.28f);
-  const float lowCrack = coeff(1.0f / 1800.0f / 6.28f), lowRumble = coeff(1.0f / 140.0f / 6.28f);
+  const float lowRain = coeff(1.0f / 2500.0f / 6.28f), lowRainBody = coeff(1.0f / 1200.0f / 6.28f), lowRainPatter = coeff(1.0f / 900.0f / 6.28f);
+  const float lowCrack = coeff(1.0f / 4500.0f / 6.28f), lowTear = coeff(1.0f / 400.0f / 6.28f), lowRumble = coeff(1.0f / 140.0f / 6.28f);
+  const float lowSnap = coeff(1.0f / 500.0f / 6.28f), lowSnapTop = coeff(1.0f / 3500.0f / 6.28f);
+  const float humF = 2.0f * std::sin(3.14159265f * 95.0f / static_cast<float>(rate_));  // the calm wind's hum: a soft resonance at about 95 Hz
   const int channels = layout_.channels();
   const float bassNorm = 1.0f / std::sqrt(static_cast<float>(chains_));
   const float kRoute = coeff(spatial::kSmoothingSeconds);
   const double dt = 1.0 / rate_;
-  const float snapHz = std::min(2400.0f, static_cast<float>(rate_) / 7.0f);  // keeps the filter stable
-  const float snapF = 2.0f * std::sin(3.14159265f * snapHz / static_cast<float>(rate_));
-  constexpr float kSnapDamp = 0.35f;  // 1/Q: rings for a few milliseconds
   const float lowWander = coeff(1.0f / 0.45f / 6.28f);
   const float wanderScale = 1.0f / (0.577f * std::sqrt(lowWander / 2.0f));  // back to unit spread
 
@@ -1374,23 +1401,30 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     const bool forestOn = mix_[static_cast<int>(AmbientKind::Forest)] > 1e-3f;
     // Soft wind in the trees is low-passed noise that swells with the gusts. A gust lifts the
     // pitch a little; in a storm the wind is deeper and stronger.
-    float lowWind = 0, windGain = 0;
+    // In calm weather the wind is a very soft, muffled hum and hiss: lower and quieter the calmer it is. A storm's
+    // wind is as it was.
+    const float calm = 1.0f - std::min(1.0f, rain_);
+    float lowWind = 0, windGain = 0, humGain = 0;
     if (forestOn) {
-      const float cutoffHz = (230.0f + 230.0f * gust) * (1.0f - 0.35f * rain_);
+      const float cutoffHz = (230.0f + 230.0f * gust) * (1.0f - 0.35f * rain_) * (1.0f - 0.45f * calm);
       lowWind = 1.0f - std::exp(-6.2831853f * cutoffHz / static_cast<float>(rate_));
-      windGain = (0.3f + 0.9f * gust * gust) * (1.0f + 2.0f * rain_) * 0.10f;
+      windGain = (0.3f + 0.9f * gust * gust) * (1.0f + 2.0f * rain_) * 0.10f * (1.0f - 0.35f * calm);
+      humGain = calm * (0.4f + 0.6f * gust) * 0.05f;
     }
-    float crackParts[2], rumbleParts[2], snapEnv;
+    float crackParts[2], tearParts[2], rumbleParts[2], snapEnv;
     bool strikeLive;
-    thunderLevels(crackParts, rumbleParts, snapEnv, strikeLive);
+    thunderLevels(crackParts, tearParts, rumbleParts, snapEnv, strikeLive);
     // A storm on its way: a soft rolling rumble that grows as it nears, and far-off claps now
     // and then, well before the first strike.
-    // The crack: lightning snaps as a quick series of sharp clicks (the same for both ears, so
-    // it sits in the middle) that thin out within a fraction of a second. Each click rings a
-    // short resonance, which makes it a bright crack and not a hiss.
-    float click = 0;
-    if (snapEnv > 1e-3f && rng_.uniform() < std::min(1.0, 700.0 * snapEnv * dt)) {
-      click = static_cast<float>(rng_.range(0.5, 1.0)) * (rng_.chance(0.5) ? 1.0f : -1.0f);
+    // The crack: lightning snaps with no run-up, as bright noise (the same for both ears, so it sits in the
+    // middle) that is cut off within a few milliseconds and tears on in a few sharp sub-bursts.
+    float snapNoise = 0;
+    if (snapEnv > 1e-3f) {
+      const float sn = noise(rng_);
+      snapLow_ += (sn - snapLow_) * lowSnap;
+      snapTop_[0] += (sn - snapLow_ - snapTop_[0]) * lowSnapTop;
+      snapTop_[1] += (snapTop_[0] - snapTop_[1]) * lowSnapTop;
+      snapNoise = snapTop_[1] * 2.0f;  // what is between about 500 Hz and 3.5 kHz
     }
     approach(roll_, noise(rng_) * rollScale, lowRoll);
     if (storm_ > 0.04f && p.kind == AmbientKind::Forest) {
@@ -1404,7 +1438,7 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     } else {
       nextFarClap_ = 0;
     }
-    const float crackEnv = crackParts[0] + crackParts[1], rumbleEnv = rumbleParts[0] + rumbleParts[1];
+    const float crackEnv = crackParts[0] + crackParts[1] + tearParts[0] + tearParts[1], rumbleEnv = rumbleParts[0] + rumbleParts[1];
     // Crickets: three of them. A stereo pair hears them in both ears; in a room each is a voice at its own place.
     const bool room3d = layout_.channels() > 2;
     const float crickets[3] = {forestOn ? cricket(t_, 2.3, 34, 4200) : 0.0f, forestOn ? 0.8f * cricket(t_ + 0.4, 1.9, 29, 4650) : 0.0f,
@@ -1551,12 +1585,7 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
       } else if (!farLive) {
         place_[kCloud].on = false;
       }
-      if (snapEnv > 1e-3f) {
-        snapLow_[0] += snapF * snapBand_[0];
-        const float high = click * 9.0f - snapLow_[0] - kSnapDamp * snapBand_[0];
-        snapBand_[0] += snapF * high;
-        if (place_[kThunder].on) place_[kThunder].v.add(gate(SoundId::ForestStrike) * snapBand_[0] * snapEnv * stereoRef_, room_, nch);
-      }
+      if (snapEnv > 1e-3f && place_[kThunder].on) place_[kThunder].v.add(gate(SoundId::ForestStrike) * snapNoise * snapEnv * 1.1f * stereoRef_, room_, nch);
       const bool singing = room3d && night_ > 1e-3f;
       for (int i = 0; i < 3; ++i) {
         Place& pl = place_[kCricket0 + i];
@@ -1580,26 +1609,38 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
         const float wn = noise(r) * noiseScale_;
         windLow_[ch][0] += (wn - windLow_[ch][0]) * lowWind;
         windLow_[ch][1] += (windLow_[ch][0] - windLow_[ch][1]) * lowWind;
-        const float wind = gate(SoundId::ForestWind) * windLow_[ch][1] * 9.0f * windGain;
+        windHum_[ch][0] += humF * windHum_[ch][1];  // a resonator on the same noise: a faint hum in the low end
+        windHum_[ch][1] += humF * (wn - windHum_[ch][0] - 0.2f * windHum_[ch][1]);
+        const float wind = gate(SoundId::ForestWind) * (windLow_[ch][1] * 9.0f * windGain + windHum_[ch][1] * humGain);
 
-        // Rain: the hiss is noise with its low end removed, plus a quiet rumble beneath it.
+        // Rain on leaves: a soft, low-passed body, a patter of single drops (the peaks of the noise, cubed) and
+        // only a trace of the hiss above.
         const float n = noise(r) * noiseScale_;
         rainLow_[ch] += (n - rainLow_[ch]) * lowRain;
-        const float rain = gate(SoundId::ForestRain) * ((n - rainLow_[ch]) * 0.30f + rainLow_[ch] * 0.9f) * rain_ * rainShape_[ch];
+        rainMid_[ch][0] += (n - rainMid_[ch][0]) * lowRainBody;
+        rainMid_[ch][1] += (rainMid_[ch][0] - rainMid_[ch][1]) * lowRainBody;
+        rainPatter_[ch][0] += (n * n * n * 3.0f - rainPatter_[ch][0]) * lowRainPatter;
+        rainPatter_[ch][1] += (rainPatter_[ch][0] - rainPatter_[ch][1]) * lowRainPatter;
+        const float rain = gate(SoundId::ForestRain) * (rainMid_[ch][1] * 0.40f + rainPatter_[ch][1] * 0.36f + (n - rainLow_[ch]) * 0.004f) * rain_ * rainShape_[ch];
 
         // Thunder: a brief crack of mid-high noise, then deep rumbling noise.
         float thunder = 0;
         if (crackEnv > 1e-4f || rumbleEnv > 1e-4f) {
           const float tn = noise(r) * noiseScale_;
           crackLow_[ch] += (tn - crackLow_[ch]) * lowCrack;
+          tearLow_[ch] += (tn - tearLow_[ch]) * lowTear;
           rumbleLow_[ch][0] += (tn - rumbleLow_[ch][0]) * lowRumble;
           rumbleLow_[ch][1] += (rumbleLow_[ch][0] - rumbleLow_[ch][1]) * lowRumble;
           // A strike's crack is heard where it struck and the far claps where the storm is; the strikes' rumble
           // rolls all round (it is a bed).
           const float wStorm = weight(kCloud, ch);
           const float strikeRumble = gate(SoundId::ForestStrikeRumble) * rumbleParts[0];
+          // The crackle between the crack and the rumble: noise from about 400 Hz to 4 kHz that is bright first and sparse
+          // later. A strike's is heard where it struck (it is the start of the strike's rumble), a far clap's is softer
+          // and where the storm is.
+          const float crackle = (crackLow_[ch] - tearLow_[ch]) * (gate(SoundId::ForestStrikeRumble) * weight(kThunder, ch) * tearParts[0] + 0.35f * gate(SoundId::ForestFarThunder) * wStorm * tearParts[1]) * 1.6f;
           thunder += crackLow_[ch] * (gate(SoundId::ForestStrike) * weight(kThunder, ch) * crackParts[0] + gate(SoundId::ForestFarThunder) * wStorm * crackParts[1]) * 0.85f +
-                     rumbleLow_[ch][1] * (strikeRumble + gate(SoundId::ForestFarThunder) * wStorm * rumbleParts[1]) * 17.0f;
+                     rumbleLow_[ch][1] * (strikeRumble + gate(SoundId::ForestFarThunder) * wStorm * rumbleParts[1]) * 17.0f + crackle;
         }
         forest = wind + rain + thunder + (ch < 2 && !room3d ? chirps * (ch ? 0.9f : 1.0f) : 0.0f);  // (in a room the crickets are placed)
       } else if (ch < 2) {

@@ -64,11 +64,20 @@ levels were only measured. Accumulated preferences from the forest iterations:
 
 - Calm wind: soft, low-passed, slow irregular swells, quiet. Not surf-like, not "microphone in
   wind", no band-pass whistle, nothing in the 400 Hz-2.6 kHz range with fast flicker (it crackles).
+  2026-12-23 (owner, after `--sound`): still too present, like a light sea breeze; wanted "a very soft, muffled, humming hiss".
+  Now the calm case alone (scaled by `1 - rain_`) has a lower cutoff (-45 %), -35 % level and a faint 95 Hz resonance (the hum).
 - Storm wind: deeper and about three times stronger with rain; the owner called the rain+wind
-  case "perfect" - do not change it when tuning the calm case.
+  case "perfect" (before 2026-12-23) - the storm wind is unchanged by the 2026-12-23 softening; the rain it sits in is not (next entry).
+- Rain (2026-12-23, owner): "way too bright and loud". Now a 1.2 kHz low-passed body, a patter of single drops (the noise cubed, low-passed at 900 Hz)
+  and a trace of hiss; centroid 8.8 kHz to 0.7 kHz, about 8 dB quieter in RMS (measured only). This changes the storm's rain on purpose.
 - Thunder: starts as the cloud approaches (rumble and distant claps), strikes sound immediately
-  (30-100 ms after the flash), rumble less low-pass and about 9 s long. **The lightning crack is
-  unfinished** (the owner will resume it); knobs are in `src/core/ambience.cpp`.
+  (30-100 ms after the flash). 2026-12-23 (owner): the crack sounded like "8-bit sampled electrical crackling" and the rumble's first
+  part was disconnected from it. Now the crack is bright noise (500 Hz to 3.5 kHz) with a 0.3 ms attack, 12 ms decay and four random
+  sub-bursts (the tearing of the air; times from `fxRng_`), the rumble follows after 80 ms (was 320) through a "crackle" (noise 400 Hz to 4 kHz in
+  five decaying bursts over about a second), and far claps get the crackle at 35 % with a softer, darker crack. Measured: strike centroid
+  4.4 kHz, first 400 ms of the rumble 1.2 kHz centroid (was 92 Hz). Lightning in nature is a very distinct crack, not a click train: keep it noise, not resonators.
+- Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
+  with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds
   (sounded like a cellphone); an eagle cry every 15-35 s and a woodpecker every 15-35 s, by day,
   silenced in a snowstorm; avalanche = roar plus crackle at the break and thumps/clicks while it

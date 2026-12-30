@@ -14,6 +14,7 @@ the GitHub release (see "Releasing" in the README).
 
 ### Changed
 - The sandworm swallows a tornado that meets it instead of being thrown up by it, and grows by a quarter of its size for each one (up to 1.75 times); new sprite headers `swallows`, `swallow-growth` and `max-growth`
+- Forest sound design, after listening: the calm wind is a very soft, muffled hum and hiss (a storm's wind is as it was); the rain is low-passed, a soft body with a patter of single drops and about 4 dB quieter; lightning is one sharp crack with no run-up, tearing on in a few sub-bursts, and the rumble now follows it through a bright crackle that grows darker, instead of starting after a gap (far claps get the same, softer and darker); the flood is a low roar that surges, with a gurgling band above it, and no longer a broadband hiss
 
 ### Fixed
 

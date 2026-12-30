@@ -325,3 +325,7 @@ terminal program only; the changed backend is shared); (4) behaviour when the ou
 triggers of `aquarium.bubbles` and `mountains.avalanche-crack` have no test of their own. The new tests roughly doubled the
 test time (release about 15 s to 30 s, debug about 130 s).
 
+**Forest sounds retuned, 2026-12-23 (branch `feature/soundTuning`).** Only measured with an analysis harness (octave bands, centroid, attack,
+decay), **not heard by me**: whether the new wind is "muffled humming", the crack sounds like lightning and the flood like a flood is the owner's call.
+The golden tables were re-baselined on purpose (rain, wind, thunder, flood). The old tolerance note that the storm wind is "perfect" now covers the wind only.
+

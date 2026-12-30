@@ -2221,7 +2221,8 @@ TEST(ambience_a_strike_cracks_sharply_at_once_and_the_rumble_follows_after_it) {
   p.flashes = 1;
   a.render(p, buf.data(), kRate);
   CHECK(peak(0, 0.15) > 0.5f && peak(0, 0.15) > calm * 5);  // the crack: loud and immediate
-  CHECK(peak(0.22, 0.29) < peak(0, 0.15) * 0.5f);            // it dies away before the second pop
+  // The rumble is joined to the crack through the crackle: there is no gap of calm between them.
+  for (double from = 0.05; from < 0.5; from += 0.05) CHECK(peak(from, from + 0.05) > calm * 5);
 }
 
 TEST(ambience_rumbles_as_a_storm_approaches_before_any_lightning) {
@@ -4858,8 +4859,8 @@ TEST(without_an_lfe_channel_the_bass_is_folded_into_the_front) {
 // parameter and counter active (the counters step up once, after 0.4 s) and records the RMS of each
 // channel in ten windows of 0.2 s. The table is compared with a tolerance, not bit for bit: libm
 // differs between platforms in the last bits, and the golden values must hold on all of them.
-// Regenerate with `diorascii_tests --print-golden` only for a change that is meant to alter sound,
-// and say so in the commit message.
+// Regenerate with `diorascii_tests --print-golden` (and `--print-golden-switch` for the scene-change
+// case) only for a change that is meant to alter sound, and say so in the commit message.
 
 namespace {
 /// Number of golden cases: every scene, calm and with its second catastrophe.
@@ -5409,7 +5410,7 @@ TEST(changing_the_layout_while_rendering_keeps_the_sound_going_and_does_not_clic
     CHECK(std::fabs(after[2 * f + 1] - left * gain) < 1e-5);   // channel 1 the left one
     level = std::max(level, std::fabs(after[2 * f]));
   }
-  CHECK(level > 0.15f);  // the sound is loud, so an unfaded swap would have been plainly different
+  CHECK(level > 0.05f);  // the sound is loud enough that an unfaded swap would have been plainly different
   CHECK(std::fabs(before[2 * (10 * kGoldenBlock - 1)] - reference[2 * (10 * kGoldenBlock - 1)]) == 0.0f);  // same run as the reference
 }
 
@@ -5494,9 +5495,9 @@ TEST(the_moon_drone_plays_in_every_speaker_with_its_own_phase) {
 }
 
 TEST(the_bass_channel_plays_only_low_frequencies) {
-  // The rain's hiss is broadband; the bass channel must not carry any of it. The ratio of the RMS of
-  // the first difference to the RMS of the signal is about 1.4 for white noise and small for a
-  // low-passed one.
+  // The rain's patter and the wind's hiss reach well above the bass; the bass channel must not carry any of
+  // it. The ratio of the RMS of the first difference to the RMS of the signal is about 1.4 for white noise and
+  // small for a low-passed one (the soft rain and wind of the forest are low-passed too, but far less so).
   const Layout layout = Layout::named(LayoutId::S5_1);
   const int ch = layout.channels();
   const std::vector<float> out = bedRender(AmbientKind::Forest, layout, 1.0f);
@@ -5513,7 +5514,7 @@ TEST(the_bass_channel_plays_only_low_frequencies) {
   };
   CHECK(channelRms(out, ch, lfe) > 0.01);
   CHECK(roughness(lfe) < 0.05);
-  CHECK(roughness(0) > 0.3);  // the front speaker has the hiss
+  CHECK(roughness(0) > 0.08 && roughness(0) > 5 * roughness(lfe));  // the front speaker has the patter and the hiss
 }
 
 TEST(a_speakers_bed_does_not_depend_on_how_many_other_speakers_there_are) {
@@ -7243,6 +7244,19 @@ int main(int argc, char** argv) {
         std::printf("}%s\n", ch ? "" : ",");
       }
       std::printf("}%s\n", n + 1 < kGoldenCases ? "," : "");
+    }
+    return 0;
+  }
+  if (argc > 1 && std::strcmp(argv[1], "--print-golden-switch") == 0) {  // the table of the scene-change case
+    const std::vector<float> s = goldenSwitchRender();
+    for (int ch = 0; ch < 2; ++ch) {
+      std::printf("  {");
+      for (int w = 0; w < kSwitchSeconds; ++w) {
+        double sum = 0;
+        for (int i = 0; i < 48000; ++i) sum += static_cast<double>(s[(w * 48000 + i) * 2 + ch]) * s[(w * 48000 + i) * 2 + ch];
+        std::printf("%s%.6gf", w ? ", " : "", std::sqrt(sum / 48000));
+      }
+      std::printf("}%s\n", ch ? "" : ",");
     }
     return 0;
   }

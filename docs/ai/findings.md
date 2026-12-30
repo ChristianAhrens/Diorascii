@@ -336,6 +336,6 @@ should come back as a very faint bed. The glints are the only bed now and are as
 
 **Order of random draws, 2026-12-30.** The Linux CI failed the scene-change golden (`ch 0 second 11`, the aquarium after the forest) on the branch `feature/soundTuning`. Probable cause (not
 reproduced: there is no GCC here): calls and products with several `Rng` draws in one expression (the aquarium's bubbles and nibbles, the sign of a click) were evaluated in a different order by GCC
-than by clang, so the generator ran differently. In `ambience.cpp` they now draw into named locals in the order clang used, so the macOS tables are unchanged. **Open:** the same pattern in
-`world.cpp`, `city.cpp` and `disasters.cpp` (`spawnEffect(..., rng_.range(), ..., rng_.range())`, about 30 places) still gives a different picture of the same seed on each compiler (particles only; no
-test depends on it). Needs the owner's decision whether to fix them all.
+than by clang, so the generator ran differently. In `ambience.cpp` they now draw into named locals in the order clang used, so the macOS tables are unchanged. The same pattern in
+`world.cpp`, `city.cpp` and `disasters.cpp` (`spawnEffect(..., rng_.range(), ..., rng_.range())`, 27 places) gave a different picture of the same seed on each compiler; fixed likewise, and 144
+`--dump` runs (six scenes, seeds, actions and rare events) are bit for bit unchanged on macOS. The CI result of the fix is the owner's to confirm.

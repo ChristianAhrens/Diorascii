@@ -11,8 +11,9 @@
 - **One random draw per statement, or in an explicit order.** The arguments of a call and the operands of `*` or `+` are evaluated in no fixed order (clang left to right, GCC and MSVC
   often right to left), so `f(rng.range(a, b), rng.range(c, d))` or `rng.range(a, b) * (rng.chance(p) ? 1 : -1)` gives a different sound on each compiler. Draw into named locals, in the
   order wanted. (The sound's golden tables are exact to a few percent on every platform only if the draws agree; a Linux CI failure of the scene-change golden came from this.) The
-  world's `spawnEffect(..., rng_.range(), ..., rng_.range())` calls in `world.cpp`, `city.cpp` and `disasters.cpp` still have the pattern: they only place particles, but they are not
-  the same picture on every compiler for a given seed. See findings.
+  world's particle effects (`spawnEffect(..., rng_.range(), ..., rng_.range())` in `world.cpp`, `city.cpp` and `disasters.cpp`) had the pattern too, so a seed gave a different picture on
+  each compiler; they were fixed the same way (the dumps of 144 runs are bit for bit the same as before on macOS). Fine: a ternary (one branch runs), a braced initializer list (its order
+  is fixed), `&&` and `,` operators, and separate statements.
 - Prefer data over code: new creatures and scenes are `.sprite`/`.scene` files; add a C++
   behavior only when no existing one fits, and register it in the table in `world.cpp`.
 - Platform code is isolated per file (`terminal_posix.cpp`, `terminal_win.cpp`); shared logic is pure

@@ -77,7 +77,7 @@ Each rule has a source. "Owner" = Christian Ahrens.
 - Add tests with features; prove they bite by mutation.
 - Before committing code that draws random numbers, read the line again: **one `Rng` draw per statement**, never two in an expression or in the arguments of a call (`f(r.range(), r.range())`,
   `r.range() * (r.chance(p) ? 1 : -1)`). Clang (macOS) evaluates left to right, GCC (Linux) and MSVC (Windows) often right to left, so a golden table recorded on a Mac fails on CI. A search that
-  finds them: `grep -nE "(range|uniform|rangeInt|chance|noise)\([^;]*(range|uniform|rangeInt|chance|noise)\(" src/core/*.cpp` (ternaries `c ? r.range(a) : r.range(b)` are fine: one branch runs).
+  finds them: `grep -nE "(range|uniform|rangeInt|chance|noise)\([^;]*(range|uniform|rangeInt|chance|noise)\(" src/core/*.cpp` (false alarms: ternaries `c ? r.range(a) : r.range(b)` and braced initializer lists `{r.range(), r.range()}` are fine: one branch runs, and a braced list is evaluated in order).
   Found by CI on 2026-12-30 (findings F-29 area, "Order of random draws"); worked out without a GCC at hand, so a local GCC or clang with `-fno-...` cannot be relied on to show it.
 - Say plainly what was not verified. Past reports named: Windows backend never run on a real
   console, GCC untested locally, sounds never heard, colors judged from text only, Doxygen run

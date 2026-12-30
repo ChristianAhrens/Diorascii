@@ -74,7 +74,11 @@ void World::leakStep(Entity& e, double dt) {
     toxin_.puffs.push_back({stern, cy, toxin_.age});
   }
   if (rng_.chance(6.0 * dt)) {
-    spawnEffect("toxinpuff", stern + rng_.range(-1, 1), cy + rng_.range(-2, 2), e.z - 1, rng_.range(-1, 1), -rng_.range(1, 3));
+    const double x = stern + rng_.range(-1, 1);
+    const double y = cy + rng_.range(-2, 2);
+    const double vx = rng_.range(-1, 1);
+    const double vy = -rng_.range(1, 3);
+    spawnEffect("toxinpuff", x, y, e.z - 1, vx, vy);
   }
   if ((e.vx > 0 && e.x > w_) || (e.vx < 0 && e.x + e.width() < 0)) {  // gone: the trail stays
     toxin_.sourceGone = true;
@@ -369,7 +373,9 @@ void World::maulStep(Entity& e, double dt) {
       const double mid = o->x + o->width() / 2.0;
       if (mid >= e.x + 4 && mid <= e.x + e.width() - 4 && std::fabs((o->y + o->height()) - (e.y + e.height() - 1)) <= 3.5) {
         claim(*o, "snowpuff");
-        spawnEffect("snowpuff", mid - 1, o->y, e.z - 1, rng_.range(-2, 2), -rng_.range(0.5, 2));
+        const double vx = rng_.range(-2, 2);
+        const double vy = -rng_.range(0.5, 2);
+        spawnEffect("snowpuff", mid - 1, o->y, e.z - 1, vx, vy);
       }
     }
   } else if (e.x > w_ || e.x + e.width() < 0) {
@@ -543,14 +549,21 @@ void World::clashStep(Entity& e, double dt) {
     other->x = otherStop + (c.breath > 0 ? shake : 0.0);
     e.x = lizardStop + (c.strike > 0 ? shake : 0.0);
     if (c.breath > 0 || c.strike > 0) {
-      spawnEffect("smoke", c.meetX + rng_.range(-4, 4), footY - rng_.range(4, 14), 4, rng_.range(-4, 4), -rng_.range(1, 3));
+      const double x = c.meetX + rng_.range(-4, 4);
+      const double y = footY - rng_.range(4, 14);
+      const double vx = rng_.range(-4, 4);
+      const double vy = -rng_.range(1, 3);
+      spawnEffect("smoke", x, y, 4, vx, vy);
     }
     if (c.fightT >= kFightTime && c.breath <= 0 && c.strike <= 0) {  // the winged one falls
       c.phase = 2;
       c.endT = 0;
       for (int i = 0; i < 14; ++i) {
-        spawnEffect("smoke", other->x + rng_.range(0, other->width()), other->y + rng_.range(0, other->height()), 4,
-                    rng_.range(-5, 5), -rng_.range(1, 4));
+        const double x = other->x + rng_.range(0, other->width());
+        const double y = other->y + rng_.range(0, other->height());
+        const double vx = rng_.range(-5, 5);
+        const double vy = -rng_.range(1, 4);
+        spawnEffect("smoke", x, y, 4, vx, vy);
       }
       other->dead = true;
       c.rebuildT0 = c.t;  // the fight is over: the rebuilding starts in the middle
@@ -619,7 +632,11 @@ void World::bigImpactAt(double cx) {
     claim(o, "");  // what stood here is replaced later, as after the other catastrophes
     ++destroyed_;
     for (int i = 0; i < 3; ++i) {
-      spawnEffect("debris", o.x + rng_.range(0, o.width()), o.y + rng_.range(0, o.height()), 1, rng_.range(-6, 6), -rng_.range(2, 7));
+      const double x = o.x + rng_.range(0, o.width());
+      const double y = o.y + rng_.range(0, o.height());
+      const double vx = rng_.range(-6, 6);
+      const double vy = -rng_.range(2, 7);
+      spawnEffect("debris", x, y, 1, vx, vy);
     }
   };
   for (auto& o : entities_) wreck(*o);
@@ -633,10 +650,15 @@ void World::bigImpactAt(double cx) {
   }
   for (int x = 0; x < w_; x += 2) {  // a wave of dust runs out from the middle to both edges
     const double away = x < cx ? -1.0 : 1.0;
-    spawnEffect("dust", x, seabedY_ - 1, 1, away * (4.0 + std::fabs(x - cx) * 0.18) + rng_.range(-1, 1), -rng_.range(0.5, 3.5));
+    const double vx = away * (4.0 + std::fabs(x - cx) * 0.18) + rng_.range(-1, 1);
+    const double vy = -rng_.range(0.5, 3.5);
+    spawnEffect("dust", x, seabedY_ - 1, 1, vx, vy);
   }
   for (int i = 0; i < 70; ++i) {  // and rock is thrown high into the black sky
-    spawnEffect("debris", cx + rng_.range(-w_ / 8.0, w_ / 8.0), seabedY_ - 1, 1, rng_.range(-14, 14), -rng_.range(3, 12));
+    const double x = cx + rng_.range(-w_ / 8.0, w_ / 8.0);
+    const double vx = rng_.range(-14, 14);
+    const double vy = -rng_.range(3, 12);
+    spawnEffect("debris", x, seabedY_ - 1, 1, vx, vy);
   }
 }
 

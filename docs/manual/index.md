@@ -80,6 +80,11 @@ Every scene, by day and by night (on the moon: by lunar day and by earthrise):
     <td align="center"><img src="../../Resources/Diorascii_Moon_Day.png" alt="The moon by day" width="400"></td>
     <td align="center"><img src="../../Resources/Diorascii_Moon_Night.png" alt="The moon by night" width="400"></td>
   </tr>
+  <tr>
+    <th>Fireplace</th>
+    <td align="center"><img src="../../Resources/Diorascii_Fireplace_Day.png" alt="The fireplace by day" width="400"></td>
+    <td align="center"><img src="../../Resources/Diorascii_Fireplace_Night.png" alt="The fireplace by night" width="400"></td>
+  </tr>
 </table>
 
 ## Where to go from here

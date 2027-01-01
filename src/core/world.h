@@ -436,7 +436,7 @@ class World {
   TimeMode timeMode() const { return timeMode_; }
   /// Summons one of the scene's rare catastrophes now. Returns false if the scene has none or
   /// one is already under way.
-  /// @param pick which one: a weighted pick (like the scheduled ones), the scene's most likely
+  /// @param pick which one: a weighted pick (like the scheduled ones; the keys never use it), the scene's most likely
   ///        catastrophe, or its least likely one (the second), so that either can be seen without
   ///        waiting for the chance
   bool triggerRare(RarePick pick = RarePick::Weighted);

@@ -34,7 +34,7 @@ enum class Action {
   Menu,   ///< open / close the menu
   Style,  ///< cycle full -> terminal -> mono colors
   Time,   ///< cycle the time of day: cycle -> dawn -> day -> dusk -> night -> real time
-  Rare,   ///< summon the scene's rare event right now (usually the common one, see World::triggerRare)
+  Rare,   ///< summon the scene's first, common catastrophe right now (always that one, see RarePick::Common)
   RareOther,  ///< summon the scene's second, less likely catastrophe right now
   Audio,  ///< toggle the ambient sound
   Mode,   ///< switch the overarching mode: user (everything by hand) <-> cycle (the scenes run themselves)

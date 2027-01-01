@@ -32,7 +32,7 @@ the changelog. Severity: **H** wrong or risky now, **M** should be decided befor
 | F-25 | M | The forest's sound chain ran in every scene; per-speaker beds would multiply it | resolved 2026-11-13: gated (owner said yes) |
 | F-26 | H | Multichannel sound: everything measured, nothing heard in a room; the Apple backend only on macOS and in the tvOS simulator | open |
 | F-27 | M | The user manual and the Linux arm64 packages are unverified in CI and in a browser | open |
-| F-29 | M | The fireplace scene: the look and the sound are judged from renders and measurements only, no screenshots or videos | open |
+| F-29 | M | The fireplace scene: the look and the sound are judged from renders and measurements only (the README pictures are offline renders, not terminal recordings) | open |
 
 ## F-01 Attribution rule vs. harness default (H)
 The owner's rule is no `Co-Authored-By`/"Generated with" lines. The original session stored it as
@@ -356,9 +356,8 @@ looking at PNG renders of the frames made with a throwaway tool (not in the repo
 looks in a real terminal and on a real Apple TV (the colors, the glyph textures, whether 20 fps looks calm enough; the tvOS font has no
 special glyph needs beyond the ones the other scenes use), in the 16-color and 256-color modes and in the Linux console (the flames then
 lose most of their gradient; the terminal styles draw with characters only), and the performance on the Apple TV (the heat, smoke and steam
-fields are redrawn each frame: 192x54 cells, three fields, 20 ticks a second). **Open decisions / simplifications:** (1) the second catastrophe (the logs burning down, then new logs and air blown into the embers) and the white-to-grey clouds after the water were specified by the owner after the first version and are judged from renders only (the puffs of air are pale `>-~` streaks; whether that reads as "air" is open); (2) no screenshots or videos yet, so
-the README table and the project page do not show it; (3) the **sound** was written from one recording of a fire by measurement (architecture, "Fireplace sound") and has **never been listened to**: the levels of the collapse, the landing, the water, the steam and the blowing of air have no reference, the roar may be too heavy (the recording's 70 % of power under 125 Hz may be handling noise), and the room placement (crackle on the fire, hiss and steam diffuse) is untested by ear; (4) the colors and
+fields are redrawn each frame: 192x54 cells, three fields, 20 ticks a second). **Open decisions / simplifications:** (1) the second catastrophe (the logs burning down, then new logs and air blown into the embers) and the white-to-grey clouds after the water were specified by the owner after the first version and are judged from renders only (the puffs of air are pale `>-~` streaks; whether that reads as "air" is open); (2) the pictures and videos of the fireplace in the README, the manual and the project page are offline renders of the simulation (see history, 2027-01-01 later), not recordings of a terminal, so they may differ in font and cell shape from the other scenes'; (3) the **sound** was written from one recording of a fire by measurement (architecture, "Fireplace sound") and has **never been listened to**: the levels of the collapse (reworked after two recordings of sticks breaking, measured by envelope and spectrum only), the landing, the water, the steam and the blowing of air have no reference, the roar may be too heavy (the recording's 70 % of power under 125 Hz may be handling noise), and the room placement (crackle on the fire, hiss and steam diffuse) is untested by ear; (4) the colors and
 cell textures were tuned by eye on the assistant's renders and are likely to want the owner's corrections (how much of the wall the fire lights, how
 tall the flames get, how dark the logs are, how thick and long the smoke is); (5) the night flame is small by design (a few rows high); (6) the logs are
-static apart from the collapse (they do not burn down or change shape otherwise).
+static apart from the collapse and the burning down.
 

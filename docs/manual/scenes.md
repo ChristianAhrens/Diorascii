@@ -274,55 +274,16 @@ only what you could feel through the ground.
 - **Big meteor** (`X`): a speck in the sky grows bigger as it falls and hits with an impact that spans the entire width of
   the screen: a flash, a crater across the full width and a wave of dust and rock to both edges.
 
-## About the rare events
-
-A rare event turns up every few minutes (the first after two to five minutes). It announces itself by arriving: it
-crosses the scene, strikes halfway across and moves on. `x` picks like the timer does, so most of the time the first
-one; `X` always summons the second one, which on its own turns up one time in five. The dead do not stay dead: animals
-walk back in one by one over the next minute or so, the flagpole is planted again and the buildings are rebuilt.
-Sleeping animals die unseen.
-
-Seeing a catastrophe in the plain-text rendering, for example the avalanche, works like this:
-
-    diorascii --dump 400 --rare 60 --seed 7 --scene mountains --size 78x24
-
-<!-- dump: --dump 400 --rare 60 --seed 7 --scene mountains --size 78x24 -->
-```text
-                                    .--.           _.-._
-                                   /    \        _(     )
-                                  |      |      (        )        //,--\
-                                   \    /                      /-/<o)--./\
-                                    '--'                 ^    *o//||\_||..\
-                                                        /   /*./_/\_\\/\/\_\/-
-                                                   ^     /\/../\*o//\/.,\_:-,'
-          .^.\                                    /:\--_/.,\_/::\_//.--(o>\.'
-         .^^^.\^\                             /\ /   '/______.^./___||/\||_::.
-           |.:/^\\                             /-,,  ' ..'.o.^^^.o :/_.^.._\ .
-         //.,/^^^\\-------------^------------//\  '',,/, .***.|::.::^.^^^..,:.
-"v"-._--/. '/^^^^^\^^^''.. \' ^/^\'\:,::^',:_/.,\_ ../'' :*..:.o:^^/^\ ||, ."'
--'\|/'^^,^'^' ^|^ ^'^"^^,^ ,"/^\^\\,  ^/^\"/______\ /:,^.:......^"/^^^\,^^'^ .
-^(<o)-----."^^ ^,''^^\^\/^\"/^^^\^\ ^'/^^^\^^^^  ''",^^.o::.:*.o^^/^\ ^^""^,(
-"^"^,|//^\|""^"^^'/^\\\/^^^\^/^\^\^\',  ^,^/^\"'  " ^ *o*::.*..' /^^^\/^\""'(
-, ,"/|/^|\\'"^^'"/^^^\\^^^^^/^^^\'^ '""/^\/^^^\,'^^^....*:*o.o"^ .^.,/^^^\ ^^`
-^^"^,/^^^^^\*^^, ",|| '"".^.^"|^","",^/^^^\ |  "''^.*..*o**o..'^.--""--.^^\^,^
- ,^,,^^"|'''|*^"^,^ ,^\|/^^^)^^ ""^,^*^^|^,"""^ ''o*o*oo:::**^.(        )o>, ,
-  _v_" ,|, , | ,.-----(o>       .,   |*'  ' ,    o*.o**:*::.*(^^||,   || |  ,
- "  *   "       |/*|\|  |            ,| .^.     o..::..**o.:  . \/  , \/ *'
- ,  |    .    '  /| .|\  .   ,"        (^^^) .  :.*ooo*::.:o  ,          |
-   ", |.,  ',    ", | ,  ".  .   "   "          *::.**:.*o:.o     ,   .      .
-~-  | |/|--   .   |~|/|   .-~~~~-    . ---      o:*:o.:.*..*:~--       ---
-    |/|-|       --|/| |  ~~~~-   .  ---       -~.o.:o*:.o*:***      ---      -
-```
-<!-- /dump -->
-
 ## Fireplace
+
+![The fireplace by day](../../Resources/Diorascii_Fireplace_Day.png)
 
 A log fire in a brick fireplace that fills the whole screen: bricks that the fire lights, a stone hearth with a bed of coals
 and a stack of five logs, with flames that rise in tongues, sway and part, and sparks that pop off the wood. There are no
 animals; the fire is the whole scene. By day it burns in full, at night it is reduced to glowing embers with a small
 flame now and then, and the light on the walls changes with it, gradually over dusk and dawn. The sound follows the
 fire: by day a low roar, the hiss of the flames and the crackling of the wood in clusters, at night only the soft ticking
-of the embers. (In the text picture below
+of the embers. A log breaks like the crackling, only louder, with a few quick snaps and a shower of ticks. (In the text picture below
 the solid flames are blank, because they are made of color, not characters.)
 
 <!-- dump: --scene fireplace --seed 2 --dump 200 --hour 12 --size 78x20 -->
@@ -361,3 +322,44 @@ __________..:( =  \\( \   \  /  "'()"  '/ |\"'\   \  /  /\ /  )(:..:__________
   to a few glowing stumps, and only a few embers are left in the dark firebox. Then fresh logs are laid on, air is blown into
   the embers in puffs (pale streaks sweep over the coals, which glow brighter and throw sparks), and the logs catch fire
   and grow to full flames again (by night, back to embers).
+
+## About the rare events
+
+A rare event turns up every few minutes (the first after two to five minutes). It announces itself by arriving: it
+crosses the scene, strikes halfway across and moves on. `x` always summons the first one and `X` always the second, which
+on its own (by the timer) turns up one time in five. The dead do not stay dead: animals
+walk back in one by one over the next minute or so, the flagpole is planted again and the buildings are rebuilt.
+Sleeping animals die unseen.
+
+Seeing a catastrophe in the plain-text rendering, for example the avalanche, works like this:
+
+    diorascii --dump 400 --rare 60 --seed 7 --scene mountains --size 78x24
+
+<!-- dump: --dump 400 --rare 60 --seed 7 --scene mountains --size 78x24 -->
+```text
+                                    .--.           _.-._
+                                   /    \        _(     )
+                                  |      |      (        )        //,--\
+                                   \    /                      /-/<o)--./\
+                                    '--'                 ^    *o//||\_||..\
+                                                        /   /*./_/\_\\/\/\_\/-
+                                                   ^     /\/../\*o//\/.,\_:-,'
+          .^.\                                    /:\--_/.,\_/::\_//.--(o>\.'
+         .^^^.\^\                             /\ /   '/______.^./___||/\||_::.
+           |.:/^\\                             /-,,  ' ..'.o.^^^.o :/_.^.._\ .
+         //.,/^^^\\-------------^------------//\  '',,/, .***.|::.::^.^^^..,:.
+"v"-._--/. '/^^^^^\^^^''.. \' ^/^\'\:,::^',:_/.,\_ ../'' :*..:.o:^^/^\ ||, ."'
+-'\|/'^^,^'^' ^|^ ^'^"^^,^ ,"/^\^\\,  ^/^\"/______\ /:,^.:......^"/^^^\,^^'^ .
+^(<o)-----."^^ ^,''^^\^\/^\"/^^^\^\ ^'/^^^\^^^^  ''",^^.o::.:*.o^^/^\ ^^""^,(
+"^"^,|//^\|""^"^^'/^\\\/^^^\^/^\^\^\',  ^,^/^\"'  " ^ *o*::.*..' /^^^\/^\""'(
+, ,"/|/^|\\'"^^'"/^^^\\^^^^^/^^^\'^ '""/^\/^^^\,'^^^....*:*o.o"^ .^.,/^^^\ ^^`
+^^"^,/^^^^^\*^^, ",|| '"".^.^"|^","",^/^^^\ |  "''^.*..*o**o..'^.--""--.^^\^,^
+ ,^,,^^"|'''|*^"^,^ ,^\|/^^^)^^ ""^,^*^^|^,"""^ ''o*o*oo:::**^.(        )o>, ,
+  _v_" ,|, , | ,.-----(o>       .,   |*'  ' ,    o*.o**:*::.*(^^||,   || |  ,
+ "  *   "       |/*|\|  |            ,| .^.     o..::..**o.:  . \/  , \/ *'
+ ,  |    .    '  /| .|\  .   ,"        (^^^) .  :.*ooo*::.:o  ,          |
+   ", |.,  ',    ", | ,  ".  .   "   "          *::.**:.*o:.o     ,   .      .
+~-  | |/|--   .   |~|/|   .-~~~~-    . ---      o:*:o.:.*..*:~--       ---
+    |/|-|       --|/| |  ~~~~-   .  ---       -~.o.:o*:.o*:***      ---      -
+```
+<!-- /dump -->

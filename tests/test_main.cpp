@@ -4275,6 +4275,28 @@ TEST(the_second_catastrophe_can_be_summoned_from_the_session_with_its_own_key_an
   CHECK(f.toText().find("Other rare event") != std::string::npos);
 }
 
+TEST(the_rare_key_always_sends_the_first_catastrophe_and_the_other_key_the_second_in_every_scene) {
+  AssetPack pack = AssetPack::embedded();
+  const auto scenes = pack.scenes();
+  for (size_t i = 0; i < scenes.size(); ++i) {
+    if (scenes[i]->rare.size() != 2) continue;
+    for (uint64_t seed = 1; seed <= 25; ++seed) {  // by the weights the second one would come in one run of five; the city's monsters are two sprites)
+      Session::Config config;
+      config.seed = seed;
+      config.scene = i;
+      Session first = makeSession(pack, config), second = makeSession(pack, config);
+      first.resize(160, 36);  // (the city's monsters need a wide street)
+      second.resize(160, 36);
+      first.handle(Action::Rare);
+      first.step(0.05);
+      second.handle(Action::RareOther);
+      second.step(0.05);
+      CHECK(first.world().countSprite(scenes[i]->rare[0].sprite) >= 1 && first.world().countSprite(scenes[i]->rare[1].sprite) == 0);
+      CHECK(second.world().countSprite(scenes[i]->rare[1].sprite) >= 1 && second.world().countSprite(scenes[i]->rare[0].sprite) == 0);
+    }
+  }
+}
+
 TEST(a_leaking_submarine_poisons_the_whole_sea_and_everything_alive_in_it_dies) {
   AssetPack pack = AssetPack::embedded();
   World world(pack, pack.scene("aquarium"), 160, 36, 3);

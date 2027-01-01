@@ -244,7 +244,7 @@ void Session::handle(Action a) {
     case Action::Pause: paused_ = !paused_; break;
     case Action::Info: info_ = !info_; menu_.setValue("info", info_); break;
     case Action::Interact: setCycle(false); flush(); runAction(); break;
-    case Action::Rare: setCycle(false); flush(); world_->triggerRare(); break;
+    case Action::Rare: setCycle(false); flush(); world_->triggerRare(RarePick::Common); break;
     case Action::RareOther: setCycle(false); flush(); world_->triggerRare(RarePick::Other); break;
     case Action::Mode: setCycle(!cycle_); break;
     case Action::Audio: {  // off, stereo, immersive, and round
@@ -299,7 +299,7 @@ void Session::applyMenuEvents() {
     else if (ev.id == "info") info_ = ev.value == 1;
     else if (ev.id == "audio") setSound(static_cast<SoundMode>(ev.value));
     else if (ev.id == "action") { setCycle(false); flush(); runAction(); }
-    else if (ev.id == "rare") { setCycle(false); flush(); world_->triggerRare(); }
+    else if (ev.id == "rare") { setCycle(false); flush(); world_->triggerRare(RarePick::Common); }
     else if (ev.id == "rare2") { setCycle(false); flush(); world_->triggerRare(RarePick::Other); }
     else if (ev.id == "resume") menu_.close();
     else if (ev.id == "quit") quit_ = true;

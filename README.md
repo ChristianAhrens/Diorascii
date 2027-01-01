@@ -49,6 +49,11 @@ Every scene by day and by night (on the moon: by lunar day and by earthrise).
     <td align="center"><img src="Resources/Diorascii_Moon_Day.png" alt="The moon by day" width="400"></td>
     <td align="center"><img src="Resources/Diorascii_Moon_Night.png" alt="The moon by night" width="400"></td>
   </tr>
+  <tr>
+    <th>Fireplace</th>
+    <td align="center"><img src="Resources/Diorascii_Fireplace_Day.png" alt="The fireplace by day" width="400"></td>
+    <td align="center"><img src="Resources/Diorascii_Fireplace_Night.png" alt="The fireplace by night" width="400"></td>
+  </tr>
 </table>
 
 ## Download
@@ -289,12 +294,12 @@ the scene, so they differ slightly from how they sound in the app.
 Every scene has a rare catastrophe that turns up every few minutes (the first one after
 two to five minutes) and wipes out life. It is announced by its arrival: it crosses the
 scene, strikes halfway across, and moves on. Press `x`, or choose *Rare event* in the menu,
-to summon it right away instead of waiting.
+to summon this first catastrophe right away instead of waiting (always that one, never the second).
 
 Every scene has a **second catastrophe** (see below), which replaces the first one
 one time in five (the weights in the scene's `--- rare` list are 1 and 0.25). Press `X` (shift),
-or choose *Other rare event* in the menu (`--rare-other` for `--dump`), to see it right away;
-a plain `x` picks by the odds like the timer does.
+or choose *Other rare event* in the menu (`--rare-other` for `--dump`), to see it right away.
+Only the timer picks by the odds.
 
 | Scene | Catastrophe | What happens |
 |---|---|---|
@@ -644,7 +649,7 @@ rain, sandstorms and tornadoes, snowstorms, meteor strikes with craters, avalanc
 lions and bears, a day and night cycle with sleeping animals, scheduled events, rare catastrophes
 (kraken, thunderstorm, sandworm, avalanche, alien, a splash of water on the fire, the logs burning down), synthesized ambient sound, three render styles
 and an ASCII menu work. For sound design, every synthesized sound can be listed and played on its own.
-A first tvOS app (see Build) shows the same scenes on the Apple TV; it is built from the same repository but not part of the release archives.
+A first tvOS app (see Build) shows the same scenes on the Apple TV, over the whole screen on a fixed 192 by 54 grid; it is built from the same repository but not part of the release archives.
 
 ## License
 

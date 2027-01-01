@@ -206,7 +206,7 @@ for the number of speakers: every speaker plays as loud as a stereo channel does
 
 **Second catastrophes** (2026-11-10). Every scene lists a second sprite in
 `--- rare` with weight 0.25 against 1, so it comes one time in five (`spawnRare` is a weighted pick). `RarePick`
-(`Weighted`, `Common`, `Other`) lets `triggerRare` choose: `x` and the timer are weighted, `X` (`Action::RareOther`), the
+(`Weighted`, `Common`, `Other`) lets `triggerRare` choose: only the timer is weighted; `x` (`Action::Rare`), the menu entry *Rare event* and `--rare` take `Common` (until 2027-01-01 `x` was weighted too, which made it look random to the owner), `X` (`Action::RareOther`), the
 menu entry *Other rare event* and `--rare-other` take the lowest weight; tests take `Common` so that fixed seeds keep the
 first catastrophe. The second catastrophes run as `isRare` entities, so the one-at-a-time rule and the rare timer work as
 before; they are `World` members wrapped by thin behaviors in the table of `world.cpp`.

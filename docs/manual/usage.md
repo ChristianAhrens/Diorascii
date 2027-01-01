@@ -17,7 +17,7 @@ adapts to the new size. Everything below can also be set on the command line, so
 | Left / right arrow | previous / next scene |
 | `o` | switch between the [cycle mode and the user mode](#cycle-mode-and-user-mode) |
 | `f` | the scene's **action**: feed the fish, make it rain, call an ambulance... (see [The scenes](scenes.md)); user mode only |
-| `x` | summon the scene's **rare event** right away, instead of waiting for it; user mode only |
+| `x` | summon the scene's **rare event** (its first catastrophe) right away, instead of waiting for it; user mode only |
 | `X` (shift) | summon the scene's *second*, less likely rare event; user mode only |
 | `c` | change the [style](#styles): full, terminal, mono |
 | `t` | step through the [time of day](#time-of-day): cycle, dawn, day, dusk, night, real time; user mode only |

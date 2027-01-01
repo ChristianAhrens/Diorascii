@@ -9,6 +9,8 @@ release is only built when its tag matches it. The text of a section becomes the
 the GitHub release (see "Releasing" in the README).
 
 ## [Unreleased]
+### Changed
+- The Apple TV app draws the scene over the whole screen instead of inside the safe area, so the black borders are gone, and at a finer, fixed grid of 192 by 54 cells that fills a 16:9 screen exactly, on 1080p and 4K alike. Characters are placed on whole device pixels, so the text is crisper and evenly spaced. Not yet seen on a real Apple TV.
 
 ## [1.4.1] 2026-12-30
 ### Changed

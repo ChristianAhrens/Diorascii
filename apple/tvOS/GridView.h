@@ -8,12 +8,13 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// Draws a frame with a bundled monospace font: a filled rectangle per cell background and one
-/// glyph per cell. The number of columns and rows follows from the view size and the font.
+/// glyph per cell. A cell is 1/192 of the screen width and 1/54 of its height, and the font size is chosen to fit
+/// the cell width, so the grid is the same on every display.
 @interface GridView : UIView
 
-/// Columns that fit into the view's safe area.
+/// Columns that fit into the view (192 on a 16:9 Apple TV, with 54 rows).
 @property(nonatomic, readonly) int columns;
-/// Rows that fit into the view's safe area.
+/// Rows that fit into the view.
 @property(nonatomic, readonly) int rows;
 
 /// Shows `frame` (copied) on the next draw.

@@ -177,6 +177,7 @@ behaviors, actions, scenes or formats change, update README, CHANGELOG, `docs/ai
 - **tvOS stack decided:** native, CMake-built, no SDL3 (see history, decision 13).
 
 ## F-17 tvOS open points (M)
+- The grid fills the whole screen (no safe area) as an exact 192x54 grid of 10x20 point cells; written without a run on a device or in the simulator. Check: no clipped edges on the owner's TV, legibility of the smaller text from the sofa, drawing cost at 54 rows.
 - Siri Remote input (swipes, click, long click, Menu, Play/Pause) has never been exercised: the
   simulator could only be launched headless. Test in the Simulator app or on a device.
 - Sound defaults to on, on tvOS and in the terminal (decided).

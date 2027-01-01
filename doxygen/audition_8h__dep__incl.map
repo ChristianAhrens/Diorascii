@@ -1,0 +1,7 @@
+<map id="src/core/audition.h" name="src/core/audition.h">
+<area shape="rect" id="Node000001" title="Sets a synth up to play a chosen set of its sounds once, for sound&#45;design tuning." alt="" coords="85,5,226,33"/>
+<area shape="rect" id="Node000002" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="5,81,138,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="132,43,88,83,85,78,126,44"/>
+<area shape="rect" id="Node000003" href="$audition_8cpp.html" title="What each sound needs to be heard on its own." alt="" coords="161,81,318,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="183,41,227,81,222,80,181,46"/>
+</map>

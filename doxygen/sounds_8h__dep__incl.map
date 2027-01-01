@@ -1,0 +1,23 @@
+<map id="src/core/sounds.h" name="src/core/sounds.h">
+<area shape="rect" id="Node000001" title="The catalogue of the synthesized sounds: a stable id, a name and a kind for each." alt="" coords="336,5,470,33"/>
+<area shape="rect" id="Node000002" href="$ambience_8h.html" title="Procedurally synthesized ambient sound for a scene." alt="" coords="327,81,479,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="405,47,405,82,401,79,401,51"/>
+<area shape="rect" id="Node000003" href="$session_8h.html" title="The interactive application state shared by every frontend." alt="" coords="418,157,551,184"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="429,117,473,157,467,156,428,122"/>
+<area shape="rect" id="Node000006" href="$audio_8h.html" title="Plays the synthesized ambience on the default sound device." alt="" coords="96,157,228,184"/>
+<area shape="poly" id="edge5_Node000002_Node000006" title=" " alt="" coords="343,115,206,159,204,154,348,112"/>
+<area shape="rect" id="Node000008" href="$ambience_8cpp.html" title="Procedurally synthesized ambient sound." alt="" coords="575,157,743,184"/>
+<area shape="poly" id="edge8_Node000002_Node000008" title=" " alt="" coords="463,111,616,156,611,156,463,116"/>
+<area shape="rect" id="Node000009" href="$audition_8h.html" title="Sets a synth up to play a chosen set of its sounds once, for sound&#45;design tuning." alt="" coords="252,157,394,184"/>
+<area shape="poly" id="edge9_Node000002_Node000009" title=" " alt="" coords="380,118,339,158,336,154,375,121"/>
+<area shape="rect" id="Node000004" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="177,232,309,260"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="429,189,287,234,286,229,424,190"/>
+<area shape="rect" id="Node000005" href="$session_8cpp.html" title="The interactive application state shared by every frontend." alt="" coords="513,232,661,260"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="516,191,571,232,566,231,514,196"/>
+<area shape="poly" id="edge6_Node000006_Node000004" title=" " alt="" coords="188,192,231,232,226,232,186,197"/>
+<area shape="rect" id="Node000007" href="$audio_8cpp.html" title="Playback device wrapper around miniaudio." alt="" coords="5,232,153,260"/>
+<area shape="poly" id="edge7_Node000006_Node000007" title=" " alt="" coords="138,194,95,234,92,230,133,196"/>
+<area shape="poly" id="edge10_Node000009_Node000004" title=" " alt="" coords="300,194,258,234,256,230,295,196"/>
+<area shape="rect" id="Node000010" href="$audition_8cpp.html" title="What each sound needs to be heard on its own." alt="" coords="333,232,489,260"/>
+<area shape="poly" id="edge11_Node000009_Node000010" title=" " alt="" coords="351,192,398,232,393,231,349,197"/>
+</map>

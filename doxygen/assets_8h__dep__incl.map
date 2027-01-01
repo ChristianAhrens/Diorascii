@@ -1,0 +1,32 @@
+<map id="src/core/assets.h" name="src/core/assets.h">
+<area shape="rect" id="Node000001" title="Loading and looking up sprites and scenes." alt="" coords="228,5,358,33"/>
+<area shape="rect" id="Node000002" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="177,232,310,260"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="289,47,249,233,244,231,284,49"/>
+<area shape="rect" id="Node000003" href="$session_8h.html" title="The interactive application state shared by every frontend." alt="" coords="72,157,205,184"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="268,42,225,83,152,158,148,154,222,79,264,45"/>
+<area shape="rect" id="Node000005" href="$assets_8cpp.html" title="Asset pack loading and validation." alt="" coords="490,81,635,109"/>
+<area shape="poly" id="edge5_Node000001_Node000005" title=" " alt="" coords="355,35,516,80,511,81,355,40"/>
+<area shape="rect" id="Node000006" href="$world_8h.html" title="The simulation: entities, behaviors, layout and rendering." alt="" coords="341,81,466,109"/>
+<area shape="poly" id="edge6_Node000001_Node000006" title=" " alt="" coords="325,39,387,80,381,81,325,44"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="170,191,227,232,222,232,168,196"/>
+<area shape="rect" id="Node000004" href="$session_8cpp.html" title="The interactive application state shared by every frontend." alt="" coords="5,232,154,260"/>
+<area shape="poly" id="edge4_Node000003_Node000004" title=" " alt="" coords="121,196,92,234,88,230,116,198"/>
+<area shape="poly" id="edge7_Node000006_Node000002" title=" " alt="" coords="382,119,259,234,256,230,376,119"/>
+<area shape="poly" id="edge8_Node000006_Node000003" title=" " alt="" coords="339,115,186,159,185,154,343,112"/>
+<area shape="rect" id="Node000007" href="$ambience_8cpp.html" title="Procedurally synthesized ambient sound." alt="" coords="381,157,548,184"/>
+<area shape="poly" id="edge9_Node000006_Node000007" title=" " alt="" coords="425,118,457,157,451,156,423,123"/>
+<area shape="rect" id="Node000008" href="$city_8cpp.html" title="The city scene: skyline of skyscrapers, elevated railway, street and street lamps." alt="" coords="680,232,805,260"/>
+<area shape="poly" id="edge10_Node000006_Node000008" title=" " alt="" coords="481,106,644,116,724,128,755,139,776,155,784,175,780,197,769,217,755,234,753,230,764,214,775,195,779,175,772,158,752,144,722,133,644,121,481,111"/>
+<area shape="rect" id="Node000009" href="$disasters_8cpp.html" title="The second catastrophes of the scenes: the leaking submarine&#39;s poison cloud (aquarium),..." alt="" coords="829,232,991,260"/>
+<area shape="poly" id="edge11_Node000006_Node000009" title=" " alt="" coords="481,106,572,115,645,117,714,126,753,137,798,154,829,171,858,192,901,233,896,231,854,196,826,176,796,159,752,142,713,132,644,123,572,120,481,112"/>
+<area shape="rect" id="Node000010" href="$fireplace_8cpp.html" title="The fireplace scene: the fire, the logs, the sparks, the smoke and the water." alt="" coords="333,232,492,260"/>
+<area shape="poly" id="edge12_Node000006_Node000010" title=" " alt="" coords="386,120,372,152,369,168,371,184,385,209,402,233,397,231,380,212,366,185,364,168,367,151,381,123"/>
+<area shape="rect" id="Node000011" href="$shading_8h.html" title="How the light of the time of day and the weather changes colors, shared by the renderers of the world..." alt="" coords="623,157,762,184"/>
+<area shape="poly" id="edge13_Node000006_Node000011" title=" " alt="" coords="471,110,643,156,638,156,470,116"/>
+<area shape="rect" id="Node000012" href="$world_8cpp.html" title="Simulation, behaviors and scene rendering." alt="" coords="516,232,656,260"/>
+<area shape="poly" id="edge18_Node000006_Node000012" title=" " alt="" coords="481,108,525,126,545,139,563,155,575,173,583,194,588,233,584,230,578,196,570,176,559,158,542,143,523,131,481,113"/>
+<area shape="poly" id="edge14_Node000011_Node000008" title=" " alt="" coords="711,195,736,233,731,231,709,200"/>
+<area shape="poly" id="edge15_Node000011_Node000009" title=" " alt="" coords="746,187,874,232,869,232,745,192"/>
+<area shape="poly" id="edge16_Node000011_Node000010" title=" " alt="" coords="631,188,463,234,462,229,626,189"/>
+<area shape="poly" id="edge17_Node000011_Node000012" title=" " alt="" coords="664,193,606,234,604,229,659,194"/>
+</map>

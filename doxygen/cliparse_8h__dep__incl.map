@@ -1,0 +1,5 @@
+<map id="src/app/cliparse.h" name="src/app/cliparse.h">
+<area shape="rect" id="Node000001" title="Parsers for command&#45;line option values (no I/O, testable on their own)." alt="" coords="5,5,141,33"/>
+<area shape="rect" id="Node000002" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="7,81,139,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="75,47,76,81,70,80,71,51"/>
+</map>

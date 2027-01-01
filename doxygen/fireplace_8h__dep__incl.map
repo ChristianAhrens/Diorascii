@@ -1,0 +1,29 @@
+<map id="src/core/fireplace.h" name="src/core/fireplace.h">
+<area shape="rect" id="Node000001" title="The fireplace scene: a burning log fire in a brick firebox, simulated and drawn cell by cell." alt="" coords="289,5,433,33"/>
+<area shape="rect" id="Node000002" href="$fireplace_8cpp.html" title="The fireplace scene: the fire, the logs, the sparks, the smoke and the water." alt="" coords="333,232,492,260"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="339,43,315,75,294,110,287,129,284,147,285,166,292,183,305,199,321,211,360,232,355,231,318,216,301,202,288,186,280,167,278,147,282,128,289,108,310,72,335,46"/>
+<area shape="rect" id="Node000003" href="$world_8h.html" title="The simulation: entities, behaviors, layout and rendering." alt="" coords="445,81,570,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="401,38,484,80,479,81,400,43"/>
+<area shape="poly" id="edge10_Node000003_Node000002" title=" " alt="" coords="506,122,499,155,484,186,461,213,434,234,432,229,457,209,480,183,493,153,502,126"/>
+<area shape="rect" id="Node000004" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="177,232,310,260"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="427,103,359,123,324,138,292,159,276,176,264,196,249,234,245,230,259,193,272,172,288,155,321,133,357,118,433,102"/>
+<area shape="rect" id="Node000005" href="$session_8h.html" title="The interactive application state shared by every frontend." alt="" coords="44,157,177,184"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="430,113,178,159,177,154,431,108"/>
+<area shape="rect" id="Node000007" href="$ambience_8cpp.html" title="Procedurally synthesized ambient sound." alt="" coords="302,157,470,184"/>
+<area shape="poly" id="edge7_Node000003_Node000007" title=" " alt="" coords="475,116,409,159,407,154,470,118"/>
+<area shape="rect" id="Node000008" href="$city_8cpp.html" title="The city scene: skyline of skyscrapers, elevated railway, street and street lamps." alt="" coords="517,232,642,260"/>
+<area shape="poly" id="edge8_Node000003_Node000008" title=" " alt="" coords="522,120,576,233,571,231,519,124"/>
+<area shape="rect" id="Node000009" href="$disasters_8cpp.html" title="The second catastrophes of the scenes: the leaking submarine&#39;s poison cloud (aquarium),..." alt="" coords="666,232,829,260"/>
+<area shape="poly" id="edge9_Node000003_Node000009" title=" " alt="" coords="585,103,682,123,722,137,748,155,758,174,760,195,754,234,750,230,755,195,752,176,744,158,720,142,680,128,585,108"/>
+<area shape="rect" id="Node000010" href="$shading_8h.html" title="How the light of the time of day and the weather changes colors, shared by the renderers of the world..." alt="" coords="595,157,734,184"/>
+<area shape="poly" id="edge11_Node000003_Node000010" title=" " alt="" coords="550,113,640,156,634,156,549,118"/>
+<area shape="rect" id="Node000011" href="$world_8cpp.html" title="Simulation, behaviors and scene rendering." alt="" coords="852,232,992,260"/>
+<area shape="poly" id="edge16_Node000003_Node000011" title=" " alt="" coords="585,105,676,124,771,154,847,192,906,232,901,231,845,197,769,159,674,129,585,110"/>
+<area shape="poly" id="edge5_Node000005_Node000004" title=" " alt="" coords="148,189,222,231,217,233,146,195"/>
+<area shape="rect" id="Node000006" href="$session_8cpp.html" title="The interactive application state shared by every frontend." alt="" coords="5,232,154,260"/>
+<area shape="poly" id="edge6_Node000005_Node000006" title=" " alt="" coords="101,198,87,233,83,230,96,200"/>
+<area shape="poly" id="edge14_Node000010_Node000002" title=" " alt="" coords="608,189,458,234,457,229,602,189"/>
+<area shape="poly" id="edge12_Node000010_Node000008" title=" " alt="" coords="640,194,596,234,594,229,635,196"/>
+<area shape="poly" id="edge13_Node000010_Node000009" title=" " alt="" coords="692,192,735,233,730,231,690,197"/>
+<area shape="poly" id="edge15_Node000010_Node000011" title=" " alt="" coords="726,186,879,232,873,232,725,192"/>
+</map>

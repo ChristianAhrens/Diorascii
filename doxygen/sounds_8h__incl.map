@@ -1,0 +1,9 @@
+<map id="src/core/sounds.h" name="src/core/sounds.h">
+<area shape="rect" id="Node000001" title="The catalogue of the synthesized sounds: a stable id, a name and a kind for each." alt="" coords="76,5,210,33"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,81,71,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="127,33,70,74,67,70,122,34"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="95,81,192,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="145,32,146,66,141,64,142,36"/>
+<area shape="rect" id="Node000004" href="$ambience__kind_8h.html" title="What a scene sounds like (shared by the synth and the sound catalogue)." alt="" coords="216,81,380,109"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="172,31,259,73,254,75,170,36"/>
+</map>

@@ -1,0 +1,20 @@
+<map id="src/core/fireplace.h" name="src/core/fireplace.h">
+<area shape="rect" id="Node000001" title="The fireplace scene: a burning log fire in a brick firebox, simulated and drawn cell by cell." alt="" coords="32,5,177,33"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="333,232,398,260"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="87,36,58,64,26,103,15,124,9,144,10,164,20,183,39,197,69,210,150,227,240,237,321,244,315,244,240,242,149,232,68,215,37,202,16,186,5,166,4,144,10,122,22,100,54,61,89,31"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="29,157,92,184"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="101,31,88,82,71,143,66,141,83,80,99,36"/>
+<area shape="rect" id="Node000004" href="$frame_8h.html" title="Styled character cells and the frame buffer frontends render from." alt="" coords="98,81,202,109"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="113,31,136,67,131,68,112,36"/>
+<area shape="rect" id="Node000008" href="$rng_8h.html" title="Small deterministic random number generator." alt="" coords="317,81,404,109"/>
+<area shape="poly" id="edge9_Node000001_Node000008" title=" " alt="" coords="150,31,305,75,300,79,150,36"/>
+<area shape="poly" id="edge6_Node000004_Node000003" title=" " alt="" coords="132,111,90,149,86,145,135,107"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="115,157,174,184"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="150,107,149,142,144,140,147,112"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="198,157,294,184"/>
+<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="167,107,219,147,214,148,166,112"/>
+<area shape="rect" id="Node000007" href="$color_8h.html" title="RGB colors and simple color math." alt="" coords="318,157,414,184"/>
+<area shape="poly" id="edge7_Node000004_Node000007" title=" " alt="" coords="189,107,315,150,311,153,188,112"/>
+<area shape="poly" id="edge8_Node000007_Node000002" title=" " alt="" coords="368,183,368,218,364,215,364,187"/>
+<area shape="poly" id="edge10_Node000008_Node000002" title=" " alt="" coords="382,106,408,127,428,156,431,175,425,193,413,210,398,225,396,220,409,206,420,191,426,174,423,158,404,131,381,112"/>
+</map>

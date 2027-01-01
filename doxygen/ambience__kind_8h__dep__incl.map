@@ -1,0 +1,26 @@
+<map id="src/core/ambience_kind.h" name="src/core/ambience_kind.h">
+<area shape="rect" id="Node000001" title="What a scene sounds like (shared by the synth and the sound catalogue)." alt="" coords="309,5,497,33"/>
+<area shape="rect" id="Node000002" href="$ambience_8h.html" title="Procedurally synthesized ambient sound for a scene." alt="" coords="327,157,479,184"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="390,45,379,81,379,108,387,133,398,157,393,155,382,135,374,109,374,81,387,49"/>
+<area shape="rect" id="Node000011" href="$sounds_8h.html" title="The catalogue of the synthesized sounds: a stable id, a name and a kind for each." alt="" coords="388,81,522,109"/>
+<area shape="poly" id="edge12_Node000001_Node000011" title=" " alt="" coords="422,43,448,81,443,80,420,48"/>
+<area shape="rect" id="Node000003" href="$session_8h.html" title="The interactive application state shared by every frontend." alt="" coords="418,232,551,260"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="429,192,473,232,467,232,428,197"/>
+<area shape="rect" id="Node000006" href="$audio_8h.html" title="Plays the synthesized ambience on the default sound device." alt="" coords="96,232,228,260"/>
+<area shape="poly" id="edge5_Node000002_Node000006" title=" " alt="" coords="343,191,206,234,204,229,348,188"/>
+<area shape="rect" id="Node000008" href="$ambience_8cpp.html" title="Procedurally synthesized ambient sound." alt="" coords="575,232,743,260"/>
+<area shape="poly" id="edge8_Node000002_Node000008" title=" " alt="" coords="463,186,616,231,611,232,463,192"/>
+<area shape="rect" id="Node000009" href="$audition_8h.html" title="Sets a synth up to play a chosen set of its sounds once, for sound&#45;design tuning." alt="" coords="252,232,394,260"/>
+<area shape="poly" id="edge9_Node000002_Node000009" title=" " alt="" coords="380,194,339,234,336,230,375,196"/>
+<area shape="rect" id="Node000004" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="177,308,309,336"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="429,265,287,310,286,305,424,265"/>
+<area shape="rect" id="Node000005" href="$session_8cpp.html" title="The interactive application state shared by every frontend." alt="" coords="513,308,661,336"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="516,267,571,308,566,307,514,272"/>
+<area shape="poly" id="edge6_Node000006_Node000004" title=" " alt="" coords="188,268,231,308,226,307,186,273"/>
+<area shape="rect" id="Node000007" href="$audio_8cpp.html" title="Playback device wrapper around miniaudio." alt="" coords="5,308,153,336"/>
+<area shape="poly" id="edge7_Node000006_Node000007" title=" " alt="" coords="138,270,95,310,92,305,133,271"/>
+<area shape="poly" id="edge10_Node000009_Node000004" title=" " alt="" coords="300,270,258,310,256,305,295,272"/>
+<area shape="rect" id="Node000010" href="$audition_8cpp.html" title="What each sound needs to be heard on its own." alt="" coords="333,308,489,336"/>
+<area shape="poly" id="edge11_Node000009_Node000010" title=" " alt="" coords="351,268,398,308,393,307,349,273"/>
+<area shape="poly" id="edge13_Node000011_Node000002" title=" " alt="" coords="439,120,414,158,410,154,435,123"/>
+</map>

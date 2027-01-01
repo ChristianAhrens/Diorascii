@@ -1,0 +1,37 @@
+<map id="src/core/scene.h" name="src/core/scene.h">
+<area shape="rect" id="Node000001" title="Scene definitions: the data that describes a whole world." alt="" coords="418,5,544,33"/>
+<area shape="rect" id="Node000002" href="$assets_8h.html" title="Loading and looking up sprites and scenes." alt="" coords="285,81,415,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="442,42,375,83,372,78,446,40"/>
+<area shape="rect" id="Node000007" href="$world_8h.html" title="The simulation: entities, behaviors, layout and rendering." alt="" coords="448,157,572,184"/>
+<area shape="poly" id="edge21_Node000001_Node000007" title=" " alt="" coords="488,46,510,157,505,155,485,50"/>
+<area shape="rect" id="Node000014" href="$scene_8cpp.html" title="Scene file parsing." alt="" coords="518,81,660,109"/>
+<area shape="poly" id="edge20_Node000001_Node000014" title=" " alt="" coords="513,39,572,81,567,81,512,45"/>
+<area shape="rect" id="Node000003" href="$main_8cpp.html" title="Command line and the terminal main loop around a Session." alt="" coords="177,308,310,336"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="296,117,261,136,221,162,186,194,159,233,156,244,158,255,170,275,191,292,216,308,211,307,188,296,166,278,153,256,151,244,154,231,182,190,218,157,258,132,300,114"/>
+<area shape="rect" id="Node000004" href="$session_8h.html" title="The interactive application state shared by every frontend." alt="" coords="169,232,302,260"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="313,115,288,136,267,158,248,197,239,233,235,230,243,195,263,155,284,132,308,118"/>
+<area shape="rect" id="Node000006" href="$assets_8cpp.html" title="Asset pack loading and validation." alt="" coords="278,157,423,184"/>
+<area shape="poly" id="edge6_Node000002_Node000006" title=" " alt="" coords="352,122,353,157,348,155,349,127"/>
+<area shape="poly" id="edge7_Node000002_Node000007" title=" " alt="" coords="393,113,484,156,479,157,392,118"/>
+<area shape="poly" id="edge4_Node000004_Node000003" title=" " alt="" coords="240,273,244,309,240,306,237,277"/>
+<area shape="rect" id="Node000005" href="$session_8cpp.html" title="The interactive application state shared by every frontend." alt="" coords="5,308,154,336"/>
+<area shape="poly" id="edge5_Node000004_Node000005" title=" " alt="" coords="197,267,108,310,106,305,191,267"/>
+<area shape="poly" id="edge8_Node000007_Node000003" title=" " alt="" coords="476,193,268,310,266,305,471,192"/>
+<area shape="poly" id="edge9_Node000007_Node000004" title=" " alt="" coords="444,190,285,234,284,229,449,188"/>
+<area shape="rect" id="Node000008" href="$ambience_8cpp.html" title="Procedurally synthesized ambient sound." alt="" coords="428,232,595,260"/>
+<area shape="poly" id="edge10_Node000007_Node000008" title=" " alt="" coords="512,198,513,233,509,230,509,202"/>
+<area shape="rect" id="Node000009" href="$city_8cpp.html" title="The city scene: skyline of skyscrapers, elevated railway, street and street lamps." alt="" coords="720,308,845,336"/>
+<area shape="poly" id="edge11_Node000007_Node000009" title=" " alt="" coords="588,173,655,180,725,191,785,207,807,218,823,231,830,251,824,273,812,293,797,310,794,306,807,290,819,271,825,251,819,234,804,222,783,212,724,196,654,185,588,179"/>
+<area shape="rect" id="Node000010" href="$disasters_8cpp.html" title="The second catastrophes of the scenes: the leaking submarine&#39;s poison cloud (aquarium),..." alt="" coords="869,308,1031,336"/>
+<area shape="poly" id="edge12_Node000007_Node000010" title=" " alt="" coords="588,172,646,178,711,189,779,206,843,230,873,247,901,268,941,309,936,307,897,272,870,251,841,235,777,211,710,194,645,184,588,178"/>
+<area shape="rect" id="Node000011" href="$fireplace_8cpp.html" title="The fireplace scene: the fire, the logs, the sparks, the smoke and the water." alt="" coords="360,308,519,336"/>
+<area shape="poly" id="edge13_Node000007_Node000011" title=" " alt="" coords="462,191,437,211,418,234,413,252,416,272,433,309,428,307,411,273,408,252,413,231,433,207,457,193"/>
+<area shape="rect" id="Node000012" href="$shading_8h.html" title="How the light of the time of day and the weather changes colors, shared by the renderers of the world..." alt="" coords="670,232,809,260"/>
+<area shape="poly" id="edge14_Node000007_Node000012" title=" " alt="" coords="566,187,701,232,696,232,565,192"/>
+<area shape="rect" id="Node000013" href="$world_8cpp.html" title="Simulation, behaviors and scene rendering." alt="" coords="556,308,696,336"/>
+<area shape="poly" id="edge19_Node000007_Node000013" title=" " alt="" coords="559,189,587,207,610,231,620,250,626,271,629,310,624,306,620,272,615,252,605,234,583,211,557,194"/>
+<area shape="poly" id="edge15_Node000012_Node000009" title=" " alt="" coords="756,271,777,309,772,306,753,276"/>
+<area shape="poly" id="edge16_Node000012_Node000010" title=" " alt="" coords="792,263,915,308,910,307,791,268"/>
+<area shape="poly" id="edge17_Node000012_Node000011" title=" " alt="" coords="674,264,494,310,493,305,668,264"/>
+<area shape="poly" id="edge18_Node000012_Node000013" title=" " alt="" coords="709,268,647,310,645,305,704,269"/>
+</map>

@@ -1,0 +1,35 @@
+<map id="src/core/audition.h" name="src/core/audition.h">
+<area shape="rect" id="Node000001" title="Sets a synth up to play a chosen set of its sounds once, for sound&#45;design tuning." alt="" coords="129,5,270,33"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,81,80,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="170,36,86,76,82,72,173,31"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="104,81,162,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="186,36,157,71,153,68,189,31"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="257,308,353,336"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="200,31,202,74,206,131,218,196,228,228,242,259,257,279,276,299,271,298,253,283,238,261,223,230,213,198,201,132,196,74,198,36"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="237,81,299,109"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="212,31,248,69,243,70,212,36"/>
+<area shape="rect" id="Node000006" href="$ambience_8h.html" title="Procedurally synthesized ambient sound for a scene." alt="" coords="482,81,611,109"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="262,31,471,76,467,79,262,36"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="683,308,748,336"/>
+<area shape="poly" id="edge6_Node000006_Node000007" title=" " alt="" coords="611,98,675,105,742,116,800,132,822,143,837,155,847,175,848,196,841,216,828,236,791,273,752,302,750,297,788,268,824,233,836,214,842,195,842,176,832,158,819,147,798,137,741,121,674,110,612,103"/>
+<area shape="rect" id="Node000008" href="$ambience__kind_8h.html" title="What a scene sounds like (shared by the synth and the sound catalogue)." alt="" coords="484,232,649,260"/>
+<area shape="poly" id="edge7_Node000006_Node000008" title=" " alt="" coords="554,107,570,156,573,188,572,219,567,216,568,188,565,157,551,112"/>
+<area shape="rect" id="Node000009" href="$layout_8h.html" title="Speaker layouts: which channels an output has and where they stand around the listener." alt="" coords="252,232,358,260"/>
+<area shape="poly" id="edge8_Node000006_Node000009" title=" " alt="" coords="479,102,423,111,362,123,310,138,290,148,278,158,272,172,273,187,288,220,283,219,268,189,267,171,274,155,288,143,308,133,361,117,422,106,484,101"/>
+<area shape="rect" id="Node000010" href="$rng_8h.html" title="Small deterministic random number generator." alt="" coords="673,232,759,260"/>
+<area shape="poly" id="edge11_Node000006_Node000010" title=" " alt="" coords="562,106,693,222,687,222,560,111"/>
+<area shape="rect" id="Node000011" href="$spatializer_8h.html" title="Places a mono sound in a speaker layout: panning gains, spread, bass send, smoothing." alt="" coords="288,157,421,184"/>
+<area shape="poly" id="edge13_Node000006_Node000011" title=" " alt="" coords="510,110,404,153,402,148,515,108"/>
+<area shape="rect" id="Node000012" href="$sounds_8h.html" title="The catalogue of the synthesized sounds: a stable id, a name and a kind for each." alt="" coords="444,157,556,184"/>
+<area shape="poly" id="edge15_Node000006_Node000012" title=" " alt="" coords="540,108,518,146,514,142,536,111"/>
+<area shape="rect" id="Node000013" href="$soundstage_8h.html" title="Where a sound comes from on the stage: emitters (continuous sources) and events (one&#45;offs)." alt="" coords="682,157,822,184"/>
+<area shape="poly" id="edge19_Node000006_Node000013" title=" " alt="" coords="583,107,703,151,698,151,583,112"/>
+<area shape="poly" id="edge10_Node000009_Node000004" title=" " alt="" coords="307,259,307,294,303,291,303,262"/>
+<area shape="poly" id="edge9_Node000009_Node000007" title=" " alt="" coords="359,254,670,311,666,313,359,260"/>
+<area shape="poly" id="edge12_Node000010_Node000007" title=" " alt="" coords="718,259,718,294,714,291,714,262"/>
+<area shape="poly" id="edge14_Node000011_Node000009" title=" " alt="" coords="348,183,324,221,321,217,344,186"/>
+<area shape="poly" id="edge17_Node000012_Node000004" title=" " alt="" coords="486,184,336,301,333,296,480,185"/>
+<area shape="poly" id="edge16_Node000012_Node000007" title=" " alt="" coords="491,183,471,222,468,241,474,258,486,269,504,278,555,294,670,316,665,315,554,299,502,283,483,273,470,262,462,241,466,220,487,186"/>
+<area shape="poly" id="edge18_Node000012_Node000008" title=" " alt="" coords="513,182,547,221,542,220,511,187"/>
+<area shape="poly" id="edge20_Node000013_Node000007" title=" " alt="" coords="760,182,774,219,777,240,773,261,761,282,745,300,743,295,757,279,768,259,771,240,769,220,758,187"/>
+</map>

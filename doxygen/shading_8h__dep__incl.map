@@ -1,0 +1,11 @@
+<map id="src/core/shading.h" name="src/core/shading.h">
+<area shape="rect" id="Node000001" title="How the light of the time of day and the weather changes colors, shared by the renderers of the world..." alt="" coords="258,5,398,33"/>
+<area shape="rect" id="Node000002" href="$city_8cpp.html" title="The city scene: skyline of skyscrapers, elevated railway, street and street lamps." alt="" coords="5,81,131,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="268,40,115,83,114,78,266,35"/>
+<area shape="rect" id="Node000003" href="$disasters_8cpp.html" title="The second catastrophes of the scenes: the leaking submarine&#39;s poison cloud (aquarium),..." alt="" coords="155,81,317,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="302,42,254,83,251,78,297,44"/>
+<area shape="rect" id="Node000004" href="$fireplace_8cpp.html" title="The fireplace scene: the fire, the logs, the sparks, the smoke and the water." alt="" coords="342,81,501,109"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="357,40,407,81,402,80,356,45"/>
+<area shape="rect" id="Node000005" href="$world_8cpp.html" title="Simulation, behaviors and scene rendering." alt="" coords="525,81,664,109"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="390,35,550,80,544,81,390,40"/>
+</map>

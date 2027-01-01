@@ -41,6 +41,7 @@ is in [docs/ai/](docs/ai/README.md). For how the Apple sound path (immersive mul
     scripts/package-macos.sh 1.2.3      # macOS DMG; signs+notarizes locally, ad-hoc on CI
     scripts/release-notes.sh Unreleased # preview the next GitHub release text
     scripts/bench-audio.sh              # CPU cost of the ambient synth per scene and speaker layout
+    scripts/render-stills.sh stills     # README/manual pictures (Resources/*.png) rendered from the simulation; `video <scene> <day|night>` for a clip (macOS)
     build/<preset>/src/diorascii --audio-layout 7.1.4   # speaker layout of the sound (auto by default)
     build/<preset>/src/diorascii --list-sounds          # every synthesized sound
     build/<preset>/src/diorascii --sound city.siren     # play chosen sounds once (this makes noise)

@@ -305,7 +305,8 @@ Clouds come in two sizes (`cloud_*` and `cloud_*_l`, about 1.5x), listed as sepa
   remembered in the browser; all seven scenes (including City and Moon) have a Day and a Night clip. Videos
   are cropped to terminal content only, 20 fps, 1920 px wide. They and the README stills (rounded, with shadow)
   are produced from raw `.mov` screen recordings by `scripts/process-screengrabs.sh` (the crop rectangle is
-  measured for the owner's 2350x1930 recordings; the script refuses other sizes). The `.mov` sources are not committed.
+  measured for the owner's 2350x1930 recordings; the script refuses other sizes). The `.mov` sources are not committed. Since 2027-01-01 the
+  stills of all seven scenes and the fireplace clips are rendered instead by `scripts/render-stills.sh` (see conventions, "Pictures").
 
 ## tvOS build notes (spike 2026-11-08)
 

@@ -634,7 +634,9 @@ version replace an older one). The Linux `.deb`, `.rpm` and `.tar.gz` are built 
     pages/     landing page deployed to GitHub Pages
     packaging/ installer definitions (Windows Inno Setup script)
     scripts/   build and packaging helpers, release-notes.sh (changelog section -> release text),
-               process-screengrabs.sh (screen recordings -> README stills and page clips)
+               process-screengrabs.sh (screen recordings -> README stills and page clips),
+               render-stills.sh (the same stills and clips rendered from the simulation, macOS)
+    tools/     development tools that are not part of the product (render/: the picture renderer of render-stills.sh)
     CHANGELOG.md  per-release changes; source of the version and of the release text
     tests/     dependency-free tests (ctest)
     docs/ai/   notes for AI collaborators: history, architecture, conventions, rules, open findings (see CLAUDE.md)

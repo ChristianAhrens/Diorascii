@@ -12,6 +12,8 @@
 # window stays out of it. If the recordings are made with another window size or position, adjust it; the
 # script refuses recordings of another size rather than cutting the wrong part.
 #
+# (scripts/render-stills.sh makes the same kind of stills and clips from the simulation, without recordings.)
+#
 # usage: scripts/process-screengrabs.sh [directory]       (default: Resources)
 #   DIORASCII_STILL_AT=4   second of the recording the still is taken from
 #   a recording named Diorascii_Moon-Day.mov is treated as Diorascii_Moon_Day.mov

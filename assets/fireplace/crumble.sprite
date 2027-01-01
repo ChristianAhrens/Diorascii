@@ -1,0 +1,7 @@
+name: crumble
+facing: right
+habitat: ground
+speed: 0..0
+behaviors: crumble
+--- art
+ 

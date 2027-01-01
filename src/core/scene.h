@@ -62,9 +62,10 @@ struct SceneDef {
   ///   weather <sprite> [<funnel>]  rain or a sandstorm for a while (the sprite is the drop or grain);
   ///                    with a funnel sprite, half of the time a tornado crosses the scene instead
   ///   summon <sprite>  a visitor comes through (an ambulance), one at a time
+  ///   collapse         part of the burning wood falls and throws up sparks (the fireplace)
   struct Action {
     /// Which action the scene offers.
-    enum class Kind { None, Drop, Impact, Weather, Summon };
+    enum class Kind { None, Drop, Impact, Weather, Summon, Collapse };
     /// What the action key does.
     Kind kind = Kind::None;
     /// Sprite that is dropped or hurled, depending on kind.
@@ -135,6 +136,10 @@ struct SceneDef {
   /// True for a scene without an atmosphere (the moon): the cycle then only brightens and darkens
   /// the ground a little, while the sky stays black and the stars stay out, and there is no glow.
   bool airless = false;
+  /// True for the fireplace: a brick firebox with a log fire that fills the whole screen (see
+  /// core/fireplace.h). It has no sky and no sprites of its own; the day and night cycle decides
+  /// how high the fire burns (full by day, embers at night).
+  bool fireplace = false;
   /// True if the scene has a day and night cycle (sun, moon, stars, dimming light).
   bool dayNight = false;
   double dayLength = 180;  ///< seconds one full day takes

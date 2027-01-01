@@ -460,6 +460,11 @@ void commute(Entity& e, World& w, double dt) { w.commuteStep(e, dt); }
 /// A fire in the city: the skyscraper burns, then is renovated (see World::blazeStep).
 void blaze(Entity& e, World& w, double dt) { w.blazeStep(e, dt); }
 
+/// Water splashed onto the fire of a fireplace (see World::pourStep).
+void pour(Entity& e, World& w, double dt) { w.pourStep(e, dt); }
+/// The burning down of the fireplace's logs and the new fire (see World::crumbleStep).
+void crumble(Entity& e, World& w, double dt) { w.crumbleStep(e, dt); }
+
 /// The leaking submarine (see World::leakStep).
 void leak(Entity& e, World& w, double dt) { w.leakStep(e, dt); }
 
@@ -490,7 +495,7 @@ BehaviorFn findBehavior(const std::string& name) {
       {"wander", wander}, {"hop", hop},                {"rain", rain},
       {"chase", chase},   {"twister", twister},        {"emit_dust", emitDust},
       {"catastrophe", catastrophe}, {"ledge", ledge},      {"soar", soar},
-      {"avalanche", avalanche}, {"blaze", blaze}, {"drive", drive}, {"engine", engine}, {"train", train}, {"commute", commute},
+      {"avalanche", avalanche}, {"blaze", blaze}, {"pour", pour}, {"crumble", crumble}, {"drive", drive}, {"engine", engine}, {"train", train}, {"commute", commute},
       {"leak", leak}, {"flood", flood}, {"poach", poach}, {"maul", maul}, {"clash", clash}, {"asteroid", asteroid}};
   auto it = table.find(name);
   return it == table.end() ? nullptr : it->second;
@@ -607,6 +612,10 @@ World::World(const AssetPack& pack, std::shared_ptr<const SceneDef> scene, int w
   rareTimer_ = sc.rare.empty() ? -1.0 : rng_.range(sc.rareFirst.first, sc.rareFirst.second);
   crater_.assign(static_cast<size_t>(w_), 0.0);
   phase_ = std::fmod(sc.startHour / 24.0, 1.0);
+  if (sc.fireplace) {
+    fireplace_ = std::make_unique<Fireplace>(w_, h_, seed);
+    fireplace_->step(0, light().sun);  // the first picture is of a fire that has been burning for a while
+  }
   populate();
 }
 
@@ -1236,6 +1245,9 @@ int World::interact() {
     rainLeft_ = scene_->weatherDuration;  // pressing again while it lasts keeps it going
     return 1;
   }
+  if (a.kind == SceneDef::Action::Kind::Collapse) {
+    return fireplace_ && fireplace_->collapse() ? 1 : 0;  // one collapse at a time
+  }
   if (a.kind == SceneDef::Action::Kind::Summon) {
     auto sprite = pack_->find(a.sprite);
     if (!sprite || countSprite(a.sprite) > 0) return 0;  // one at a time
@@ -1585,6 +1597,7 @@ void World::step(double dt) {
     if (e->ttl > 0 && e->age > e->ttl) e->dead = true;
   }
 
+  if (fireplace_) fireplace_->step(dt, light().sun);
   stepTongues(dt);
   stepToxin(dt);
   stepFlood(dt);
@@ -2043,6 +2056,10 @@ void World::renderTerrain(Frame& out, Style style, const Light& light) const {
 }
 
 void World::render(Frame& out, Style style) const {
+  if (fireplace_) {  // an interior lit by its own fire: no sky, no sprites
+    fireplace_->render(out, style);
+    return;
+  }
   out.resize(w_, h_);
   const Light l = light();
   renderBackground(out, style, l);

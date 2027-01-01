@@ -91,6 +91,14 @@ lightning crack, the crackle that joins it to the rumble, the flood; crickets un
 lion-like kraken growl and a fang-snap bite, a submarine with rotor, low hiss and machinery); the other scenes follow when the owner sends notes.
 Tool added on the way: `diorascii_tests --print-golden-switch` regenerates the scene-change golden table.
 
+**2027-01-01** The owner asked for a new scene on `feature/fireplace`: a fireplace. By day the fire burns in full (a photo of a log fire was the
+reference), at night it is embers; the action collapses part of the burning wood and sparks stream up; the catastrophe is a stream of water that nearly
+puts the fire out, leaves thick smoke and lets the flames grow back slowly (to full flames by day, to embers with small flames at night). Unlike every
+earlier scene it has no sprites: the flames are a simulated heat field in its own class (`core/fireplace.*`), which draws from its own random numbers in fixed
+ticks and is fed only the time of day by the world. The owner first named one catastrophe (a stream of water) and then, looking at it, asked for a splash two thirds as wide as the fire, clearly visible white and grey clouds that thin out and are gone when the fire is back, and a second catastrophe: the logs break apart leaving a few embers, then logs are laid on and air blown into the embers sets them aflame.
+The scene and its tests came first (this entry), the sound is the next step. The same day, in a separate change, the tvOS grid was changed to fill the
+whole screen (192 by 54 cells of 10 by 20 points, no safe-area borders).
+
 ## What was not done, on purpose
 
 - No classic mode, no curses backend, no scripting layer, no ECS.

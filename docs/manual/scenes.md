@@ -314,3 +314,48 @@ Seeing a catastrophe in the plain-text rendering, for example the avalanche, wor
     |/|-|       --|/| |  ~~~~-   .  ---       -~.o.:o*:.o*:***      ---      -
 ```
 <!-- /dump -->
+
+## Fireplace
+
+A log fire in a brick fireplace that fills the whole screen: bricks that the fire lights, a stone hearth with a bed of coals
+and a stack of five logs, with flames that rise in tongues, sway and part, and sparks that pop off the wood. There are no
+animals; the fire is the whole scene. By day it burns in full, at night it is reduced to glowing embers with a small
+flame now and then, and the light on the walls changes with it, gradually over dusk and dawn. (In the text picture below
+the solid flames are blank, because they are made of color, not characters.)
+
+<!-- dump: --scene fireplace --seed 2 --dump 200 --hour 12 --size 78x20 -->
+```text
+  |    |. |    |.   |    |    |    |    ( *       |    |    |    |      | .  |
+  |    |. |    |.   |    |"*  |    |       ")|    |    |    |    |      | .  |
+______________________________________________(_______________________________
+|    |     . |    |    |    |    |    |        '|  ''.  " |    |    | |  . |
+|    |     . |    |    |    |    |    |         |    | '  |"   |    | |  . |
+_______________________________________)_         ______(_____________________
+  |    |. |    |  . |    |    |    |          '+ `))   |  " (    |      |.   |
+  |    |. |    |  . |    ("   |    |             '|   "*)''\| "  |      |.   |
+_____________________)   \ ____")(___)(""        ________")___________________
+|    |       |    |    ()        \  *\      "  \)  )      \*  .|  . | |    |
+|    |       |    |    | '()*  ( |   (*\*                 |'  .|  . | |    |
+______________________      ~=~ ~=~ \~~/~  ~~|~    ~~~=____\__________________
+  |    |  |    |    |)    ( | \      \"|\*| = |        )  " |    |.     |    |
+  |    |  |    | *" "   )|)=\    =/  *\(=\\/    = |" | |'   |    |.     |    |
+_________________(   ( \|~~/  = /~~("** ('(~|~ |~ =*\" ~|\~~~\)_______________
+|    |       |   (/   **       /= *\(")" '( =  \  \      /  / )|    | |    |
+|    |       (=\\   ~\"~/~ \=/ ~/  |*  *\ ~~ *\~  ~~'= =~|~=| )|    | |    |
+__________..:( =  \\( \   \  /  "'()"  '/ |\"'\   \  /  /\ /  )(:..:__________
+==========....::.:..:o..:..:.....:..o:oo.o..:o.:o......:oo....:o..:o==========
+          .:o:.:.:o.oo.:o.::..::o.:....:...:o:o::..o..oo:oo.o:o.o:::      .  .
+```
+<!-- /dump -->
+
+- **Action `f`, collapse a log**: the upper log breaks in two and one half falls onto the logs below. It lands in a shower of
+  sparks that stream up for a few seconds while the flames leap up (by night too, when only embers glow). One collapse at
+  a time; now and then a fresh log is laid on the stack and the smallest one burns away.
+- **Water** (`x`): a splash of water, two thirds as wide as the fire, comes down from the top of the screen and nearly
+  puts the flames out. A cloud of white steam billows up over the wall, and as the soaked wood smoulders it turns into grey
+  smoke that thins out and drifts away while the flames slowly grow back, over about a minute, to their full extent by day, or
+  by night to glowing embers with a small flame now and then. When the fire is alive again the smoke is gone.
+- **Burning down** (`X`, one time in five when it comes by itself): the logs break apart one after another and burn away
+  to a few glowing stumps, and only a few embers are left in the dark firebox. Then fresh logs are laid on, air is blown into
+  the embers in puffs (pale streaks sweep over the coals, which glow brighter and throw sparks), and the logs catch fire
+  and grow to full flames again (by night, back to embers).

@@ -9,6 +9,9 @@ release is only built when its tag matches it. The text of a section becomes the
 the GitHub release (see "Releasing" in the README).
 
 ## [Unreleased]
+### Added
+- The fireplace, a seventh scene: a log fire in a brick fireplace that fills the whole screen. By day the fire burns in full and lights the bricks; at night it is reduced to glowing embers with a small flame now and then. The action (`f`) makes part of the burning wood collapse, and sparks stream up. The catastrophes are a splash of water, two thirds as wide as the fire, that nearly puts the flames out and leaves billowing white steam and then grey smoke that thins out and is gone when the fire is back (`x`), and the burning down (`X`): the logs break apart and leave only a few embers, then fresh logs are laid on and air blown into the embers sets them aflame again. Seen only as renders so far; the sound comes next.
+
 ### Changed
 - The Apple TV app draws the scene over the whole screen instead of inside the safe area, so the black borders are gone, and at a finer, fixed grid of 192 by 54 cells that fills a 16:9 screen exactly, on 1080p and 4K alike. Characters are placed on whole device pixels, so the text is crisper and evenly spaced. Not yet seen on a real Apple TV.
 

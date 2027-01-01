@@ -32,6 +32,7 @@ the changelog. Severity: **H** wrong or risky now, **M** should be decided befor
 | F-25 | M | The forest's sound chain ran in every scene; per-speaker beds would multiply it | resolved 2026-11-13: gated (owner said yes) |
 | F-26 | H | Multichannel sound: everything measured, nothing heard in a room; the Apple backend only on macOS and in the tvOS simulator | open |
 | F-27 | M | The user manual and the Linux arm64 packages are unverified in CI and in a browser | open |
+| F-29 | M | The fireplace scene: the look is judged from renders only, the sound is missing, no screenshots or videos | open |
 
 ## F-01 Attribution rule vs. harness default (H)
 The owner's rule is no `Co-Authored-By`/"Generated with" lines. The original session stored it as
@@ -345,3 +346,19 @@ reproduced: there is no GCC here): calls and products with several `Rng` draws i
 than by clang, so the generator ran differently. In `ambience.cpp` they now draw into named locals in the order clang used, so the macOS tables are unchanged. The same pattern in
 `world.cpp`, `city.cpp` and `disasters.cpp` (`spawnEffect(..., rng_.range(), ..., rng_.range())`, 27 places) gave a different picture of the same seed on each compiler; fixed likewise, and 144
 `--dump` runs (six scenes, seeds, actions and rare events) are bit for bit unchanged on macOS. The CI result of the fix is the owner's to confirm.
+
+## F-29 The fireplace scene (M)
+
+Added 2027-01-01 on `feature/fireplace` (see architecture, "Fireplace"). Built from the owner's description and one photo of a burning log fire.
+**Checked:** by tests (day in full, night embers with small flames, the time of day followed smoothly, collapse and its limits, the water
+with its steam, smoke and regrowth by day and night, tiny and odd screens, the three styles, determinism per seed and independence of the frame rate) and by
+looking at PNG renders of the frames made with a throwaway tool (not in the repository) at 120x36 and 192x54. **Not verified:** how it
+looks in a real terminal and on a real Apple TV (the colors, the glyph textures, whether 20 fps looks calm enough; the tvOS font has no
+special glyph needs beyond the ones the other scenes use), in the 16-color and 256-color modes and in the Linux console (the flames then
+lose most of their gradient; the terminal styles draw with characters only), and the performance on the Apple TV (the heat, smoke and steam
+fields are redrawn each frame: 192x54 cells, three fields, 20 ticks a second). **Open decisions / simplifications:** (1) the second catastrophe (the logs burning down, then new logs and air blown into the embers) and the white-to-grey clouds after the water were specified by the owner after the first version and are judged from renders only (the puffs of air are pale `>-~` streaks; whether that reads as "air" is open); (2) no screenshots or videos yet, so
+the README table and the project page do not show it; (3) the **sound is not written**: the scene is `AmbientKind::Silent` for now; (4) the colors and
+cell textures were tuned by eye on the assistant's renders and are likely to want the owner's corrections (how much of the wall the fire lights, how
+tall the flames get, how dark the logs are, how thick and long the smoke is); (5) the night flame is small by design (a few rows high); (6) the logs are
+static apart from the collapse (they do not burn down or change shape otherwise).
+

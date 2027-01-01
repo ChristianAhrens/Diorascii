@@ -14,6 +14,7 @@
 
 #include "core/assets.h"
 #include "core/color.h"
+#include "core/fireplace.h"
 #include "core/frame.h"
 #include "core/rng.h"
 #include "core/scene.h"
@@ -358,6 +359,14 @@ class World {
   /// Runs the fire that the `blaze` behavior stands for: sets a skyscraper alight, calls the fire
   /// engine, lets it burn out and renovates the building.
   void blazeStep(Entity& e, double dt);
+  /// The water of the fireplace's catastrophe: throws the splash on the first step, and ends when
+  /// the flames have grown back. Called by the `pour` behavior.
+  void pourStep(Entity& e, double dt);
+  /// The fireplace's second catastrophe: the logs break apart and burn down to a few embers, fresh logs are laid on and
+  /// air is blown into the embers until they burn again (the behavior `crumble`). Ends the entity when the fire burns in full.
+  void crumbleStep(Entity& e, double dt);
+  /// The fireplace of a fireplace scene (null in every other scene), for the sound and the tests.
+  const Fireplace* fireplace() const { return fireplace_.get(); }
   /// How strong the monsters' streams of fire are right now, from 0 (none) to 1: the loudest of the
   /// streams alight, following the swell of each (they shoot out, hold and die away).
   double flameLevel() const;
@@ -854,6 +863,8 @@ class World {
   /// Tints the sea where the poison cloud lies.
   void renderToxin(Frame& out, Style style, const Light& light) const;
   /// Seconds until the next rare event; negative means none is scheduled yet.
+  /// The fire of a fireplace scene (see core/fireplace.h); null in the other scenes.
+  std::unique_ptr<Fireplace> fireplace_;
   double rareTimer_ = 0;
   /// A wiped-out entity waiting to be brought back.
   struct Restock {

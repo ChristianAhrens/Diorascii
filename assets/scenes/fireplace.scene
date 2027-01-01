@@ -1,0 +1,27 @@
+# Fireplace: a log fire in a brick firebox that fills the whole screen. By day it burns in full, at
+# night it is reduced to embers with a small flame now and then. F makes part of the wood collapse
+# (sparks fly up). The catastrophes: a splash of water that nearly puts the fire out (x), and, one time
+# in five, the logs breaking apart and burning down to a few embers, until new logs are laid on and air is
+# blown into the embers (X).
+name: fireplace
+title: Fireplace
+order: 21
+
+medium: no
+sky-fraction: 1
+ground-rows: 1
+fireplace: yes
+action: collapse
+action-label: Collapse a log
+# One full day and night takes a while: the fire is the picture, so it changes slowly.
+day-night: yes
+day-length: 240
+start-hour: 12
+event-first: 3..7
+event-interval: 6..14
+rare-first: 120..240
+rare-interval: 240..480
+
+--- rare
+pour           1
+crumble        0.25

@@ -136,6 +136,10 @@ levels were only measured. Accumulated preferences from the forest iterations:
 - Yeti and monster roars (2026-12-29, owner: "adapt them to the worm recording"): the same character as the worm's bellow: a deep rough tone with stronger harmonics (a fourth
   was added; the third is 0.8 instead of 0.5), a slow pitch wander of 4 % and the uneven tremble of 18-34 times a second (`menaceTrem_`), level 0.13 instead of 0.14. Pitch ranges are
   as before (yeti 96-146 Hz, lizard 58-108 Hz). The winged monster's screech is unchanged. Measured only.
+- Fireplace (2027-01-01, owner, with a recording of a fire in the day mode; the file is not in the repository): measured, see architecture "Fireplace sound" for the numbers. The owner asked for
+  the recording as orientation only, for objects where meaningful and beds or atmos where required, and for custom sounds for the action and the catastrophe. By day crackle and flame hiss; at night
+  only embers, so no hiss. Tools used: an offline render of the scene (world stepped at 20 Hz into the synth, scripted action and catastrophe) and an analyser (third-octave power, octave bands of the quietest
+  frames, a crackle detector on the high-passed 1 ms envelope: onsets 4 times over a running 30th percentile, gaps, decay, centroid), run on the recording and on the render. Keep comparing like with like.
 - Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
   with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds

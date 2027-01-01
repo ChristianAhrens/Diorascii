@@ -25,6 +25,8 @@ enum class SoundId : uint8_t {
   MountainsAvalancheRumble, MountainsAvalancheCrack, MountainsSqueal, MountainsYetiSteps, MountainsYetiRoar,
   CityTraffic, CityCar, CityHorn, CitySiren, CityWail, CityTrain, CityTrainHorn, CityTrainBrakes, CityTrainAir,
   CityPlane, CityFire, CityMonsterSteps, CityMonsterRoar, CityScreech, CityFlames,
+  FireplaceRoar, FireplaceHiss, FireplaceCrackle, FireplacePop, FireplaceThump, FireplaceSplinter, FireplaceLand,
+  FireplaceWater, FireplaceSteam, FireplaceBlow,
   Count  ///< the number of sounds, not a sound
 };
 /// Number of sounds.
@@ -107,6 +109,16 @@ inline constexpr SoundInfo kSoundInfos[] = {
     DIO_SOUND(CityMonsterRoar, "city.monster-roar", City, Object, "low roar of the monster"),
     DIO_SOUND(CityScreech, "city.screech", City, Object, "screech of the winged monster"),
     DIO_SOUND(CityFlames, "city.flames", City, Diffuse, "streams of fire"),
+    DIO_SOUND(FireplaceRoar, "fireplace.roar", Fireplace, Bed, "low roar of the flames (by day) and breath of the embers"),
+    DIO_SOUND(FireplaceHiss, "fireplace.hiss", Fireplace, Diffuse, "hiss of the flames (by day)"),
+    DIO_SOUND(FireplaceCrackle, "fireplace.crackle", Fireplace, Object, "crackling wood and ticking embers"),
+    DIO_SOUND(FireplacePop, "fireplace.pop", Fireplace, Object, "a twig breaking in the fire as it throws sparks"),
+    DIO_SOUND(FireplaceThump, "fireplace.thump", Fireplace, Object, "a log settling: a deep thump"),
+    DIO_SOUND(FireplaceSplinter, "fireplace.splinter", Fireplace, Object, "a log breaking: a few snaps and a shower of ticks"),
+    DIO_SOUND(FireplaceLand, "fireplace.land", Fireplace, Object, "the broken half landing: a thump and the rattle of the logs"),
+    DIO_SOUND(FireplaceWater, "fireplace.water", Fireplace, Diffuse, "the splash of water"),
+    DIO_SOUND(FireplaceSteam, "fireplace.steam", Fireplace, Diffuse, "steam and the sizzle of the soaked wood"),
+    DIO_SOUND(FireplaceBlow, "fireplace.blow", Fireplace, Diffuse, "air blown into the embers"),
 #undef DIO_SOUND
 };
 static_assert(sizeof(kSoundInfos) / sizeof(kSoundInfos[0]) == kSoundCount, "one entry per SoundId");

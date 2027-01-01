@@ -119,6 +119,7 @@ AmbientParams ambientFor(const World& world) {
   else if (name == "moon") p.kind = AmbientKind::Moon;
   else if (name == "mountains") p.kind = AmbientKind::Mountains;
   else if (name == "city") p.kind = AmbientKind::City;
+  else if (name == "fireplace") p.kind = AmbientKind::Fireplace;
   const Light l = world.light();
   p.night = world.scene().airless ? 0.0f : static_cast<float>(std::clamp(1.0 - l.sun * 2.0, 0.0, 1.0));  // the moon sounds the same all day
   p.rain = world.raining() ? 1.0f : 0.0f;
@@ -145,6 +146,18 @@ AmbientParams ambientFor(const World& world) {
   p.shots = world.shotCount();
   p.flames = static_cast<float>(world.flameLevel());
   p.winged = static_cast<float>(world.nearness("winged_titan"));
+  if (const Fireplace* f = world.fireplace()) {  // the fire: how it burns, the water and the wood
+    const float flare = static_cast<float>(f->flare());
+    p.hearth = std::min(1.0f, static_cast<float>(f->flame()) * (1.0f + 0.3f * flare) + 0.6f * flare);
+    p.embers = static_cast<float>(f->glow());
+    p.sparks = static_cast<float>(f->collapseLevel());
+    p.water = static_cast<float>(f->hiss());
+    p.wet = static_cast<float>(f->wet());
+    p.air = static_cast<float>(f->air());
+    p.pops = f->crackCount() / 3;  // a twig is heard breaking at every third spark-throwing crack: the crackling covers the rest
+    p.collapses = f->collapseCount();
+    p.lands = f->landCount();
+  }
   for (int k = 0; k < kEmitterKeys; ++k) p.emitters[k] = world.emitter(static_cast<EmitterKey>(k));
   return p;
 }
@@ -179,6 +192,7 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   driftDepth_[static_cast<int>(AmbientKind::Moon)] = 0.1f;
   driftDepth_[static_cast<int>(AmbientKind::Mountains)] = 0.3f;
   driftDepth_[static_cast<int>(AmbientKind::City)] = 0.1f;
+  driftDepth_[static_cast<int>(AmbientKind::Fireplace)] = 0.15f;
   route();
   std::copy(routeTarget_, routeTarget_ + kMaxChannels, routeGain_);  // the first layout needs no fade-in
   bassK_ = coeff(1.0f / spatial::kLfeCutoffHz / 6.28f);
@@ -195,6 +209,16 @@ Ambience::Ambience(int sampleRate, uint64_t seed, const Layout& layout)
   lowSandTop_ = coeff(1.0f / 4000.0f / 6.28f);
   lowTornado_ = coeff(1.0f / 170.0f / 6.28f);
   lowMoon_ = coeff(1.0f / 120.0f / 6.28f);
+  lowHearth_ = coeff(1.0f / 110.0f / 6.28f);      // the flames' roar
+  lowHissCut_ = coeff(1.0f / 1200.0f / 6.28f);    // their hiss: from about 1.2 kHz ...
+  lowHissTop_ = coeff(1.0f / 6000.0f / 6.28f);    // ... to about 6 kHz (two stages: the recording has little above 10 kHz)
+  lowStream_ = coeff(1.0f / 4500.0f / 6.28f);     // the splash of water: up to 4.5 kHz ...
+  lowStreamCut_ = coeff(1.0f / 300.0f / 6.28f);   // ... from 300 Hz
+  lowBlow_ = coeff(1.0f / 2400.0f / 6.28f);       // the breath blown into the embers: up to 2.4 kHz ...
+  lowBlowCut_ = coeff(1.0f / 260.0f / 6.28f);     // ... from 260 Hz
+  lowFizz_ = coeff(1.0f / 3000.0f / 6.28f);       // the grains of the sizzle
+  lowFizzCut_ = coeff(1.0f / 2500.0f / 6.28f);    // the steam's hiss from 2.5 kHz
+  lowCrackleTop_ = coeff(1.0f / 7000.0f / 6.28f); // the crackling has little above 7 kHz
   lowRoar_ = coeff(1.0f / 600.0f / 6.28f);
   lowHiss_ = coeff(1.0f / 500.0f / 6.28f);
   lowFloodMid_ = coeff(1.0f / 480.0f / 6.28f);
@@ -255,7 +279,7 @@ void Ambience::route() {
 
   // The level of every chain in every scene: the rear a little quieter, the centre not to form a
   // phantom image, the heights by how much of the scene's bed is overhead (none for the aquarium).
-  static constexpr float kHeightShare[kAmbientKinds] = {0.0f, 0.6f, 0.5f, 0.7f, 0.4f, 0.7f, 0.0f};
+  static constexpr float kHeightShare[kAmbientKinds] = {0.0f, 0.6f, 0.5f, 0.7f, 0.4f, 0.7f, 0.0f, 0.3f};
   for (int k = 0; k < kAmbientKinds; ++k) {
     liveMask_[k] = 0;
     for (int ch = 0; ch < kMaxChannels; ++ch) {
@@ -433,6 +457,18 @@ void Ambience::aimMoon(const AmbientParams& p) {
 void Ambience::event(const SoundEvent& e) {
   if (e.kind == EventKind::Impact) impactAt_ = stageSource(e.x, e.y, e.strength > 1.5f ? 1.0f : 0.2f, 1.0f);  // the big one fills the whole width
   if (e.kind == EventKind::Flash) flashAt_ = stageSource(e.x, e.y, 0.3f, 0.0f);
+  if (e.kind == EventKind::Pop) {
+    popAt_ = stageSource(e.x, e.y, 0.0f, 0.1f);
+    popFresh_ = true;
+  }
+  if (e.kind == EventKind::Collapse) {
+    collapseAt_ = stageSource(e.x, e.y, 0.1f, 0.3f);
+    collapseFresh_ = true;
+  }
+  if (e.kind == EventKind::Land) {
+    landAt_ = stageSource(e.x, e.y, 0.2f, 1.0f);
+    landFresh_ = true;
+  }
   if (e.kind == EventKind::Squeal) squealAt_ = stageSource(e.x, e.y, 0.0f, 0.0f);
   if (e.kind == EventKind::Crush) crushAt_ = stageSource(e.x, e.y, 0.0f, 0.4f);
   if (e.kind == EventKind::Nibble) {
@@ -481,6 +517,7 @@ void Ambience::trigger(SoundId id) {
       roarStart_ = -10;
       nextRoar_ = now;
       break;
+    case SoundId::FireplaceThump: nextThump_ = now; break;
     case SoundId::MountainsEagle: nextCry_ = now; break;
     case SoundId::MountainsWoodpecker: nextPeck_ = now; break;
     case SoundId::MountainsAvalancheCrack: slideBroke_ = false; break;  // the slab breaks loose again
@@ -624,6 +661,260 @@ void Ambience::moonSample(const AmbientParams& p, float out[kMaxChannels]) {
     out[ch] = drone + gate(SoundId::MoonImpactRumble) * moonLow_[ch][1] * 14.0f * rumble * 0.35f;  // the rumble rolls all round (a bed)
   }
   flushRoom(voiceOut_, mixMoon);
+}
+
+void Ambience::aimFireplace(const AmbientParams& p) {
+  // The fire is a wide source low in the screen; the splash of water is where it hits the logs.
+  const Emitter& hearth = p.emitters[static_cast<int>(EmitterKey::Hearth)];
+  if (hearth.level > 0 || !place_[kHearth].on) aim(kHearth, stageSource(hearth.x, hearth.y, 0.6f, 0.2f));
+  const Emitter& stream = p.emitters[static_cast<int>(EmitterKey::Stream)];
+  if (p.water > 0 && (stream.level > 0 || !place_[kStream].on)) aim(kStream, stageSource(stream.x, stream.y, 0.3f, 0.0f));
+}
+
+void Ambience::fireVoice(SoundId sound, double delay, float hz, float tau, float amp, const Source* at) {
+  int slot = 0;  // a free slot, or else the one that started first
+  for (int i = 0; i < kFireVoices; ++i) {
+    if (!crackles_[i].live) { slot = i; break; }
+    if (crackles_[i].start < crackles_[slot].start) slot = i;
+  }
+  Crackle& c = crackles_[slot];
+  c = Crackle{};
+  c.start = t_ + delay;
+  c.amp = amp;
+  c.tau = tau;
+  c.hz = hz;
+  c.coef = 2.0f * std::sin(3.14159265f * std::min(hz, static_cast<float>(rate_) / 7.0f) / static_cast<float>(rate_));
+  c.norm = 1.0f / std::sqrt(c.coef);
+  c.live = true;
+  c.sound = sound;
+  Place& pl = place_[kCrackle0 + slot];
+  pl.src = at ? *at : place_[kHearth].src;
+  pl.v.setTarget(layout_, forLayout(pl.src), true);
+  pl.on = true;
+}
+
+void Ambience::fireBreak(SoundId sound, double strength, const Source* at) {
+  // (each draw is its own statement: the order of evaluation in a call is unspecified)
+  const double uGapB = rng_.uniform();
+  const double uGapC = rng_.uniform();
+  const double uPitch = rng_.uniform();
+  const double uBody = rng_.uniform();
+  const double uLast = rng_.uniform();
+  const float s = static_cast<float>(strength);
+  const bool threeSnaps = uLast < 0.6 || strength > 0.8;
+  // A first, smaller snap: the fibres let go.
+  fireVoice(sound, 0.0, static_cast<float>(1100.0 + 700.0 * uPitch), 0.010f, 6.3f * s, at);
+  fireVoice(sound, 0.0, static_cast<float>(3000.0 + 1000.0 * uPitch), 0.004f, 5.6f * s, at);
+  // The main snap: a knock with a body, a mid crack and a bright tick all at once, but not like a shot: the body is short.
+  const double tB = 0.025 + 0.03 * uGapB;
+  fireVoice(sound, tB, static_cast<float>(230.0 + 110.0 * uBody), 0.022f, 10.5f * s, at);
+  fireVoice(sound, tB, static_cast<float>(800.0 + 400.0 * uPitch), 0.012f, 12.6f * s, at);
+  fireVoice(sound, tB, static_cast<float>(3200.0 + 900.0 * uBody), 0.005f, 9.8f * s, at);
+  // A third one, the wood tearing on: a little smaller.
+  if (threeSnaps) {
+    const double tC = tB + 0.02 + 0.045 * uGapC;
+    fireVoice(sound, tC, static_cast<float>(1300.0 + 600.0 * uBody), 0.008f, 7.0f * s, at);
+    fireVoice(sound, tC, static_cast<float>(4200.0 + 800.0 * uPitch), 0.004f, 5.6f * s, at);
+  }
+  // Then the splinters: the crackling races for a third of a second.
+  tickUntil_ = std::max(tickUntil_, t_ + tB + 0.35);
+  tickGain_ = std::max(tickGain_, s);
+  if (nextCrackle_ != 0) nextCrackle_ = std::min(nextCrackle_, t_ + tB);  // (the timer may be waiting out a long gap)
+}
+
+void Ambience::fireplaceSample(const AmbientParams& p, float out[kMaxChannels]) {
+  const int nch = layout_.channels();
+  const float mixFire = mix_[static_cast<int>(AmbientKind::Fireplace)];
+  const float hearth = std::clamp(hearth_, 0.0f, 1.0f), embers = std::clamp(embers_, 0.0f, 1.0f);
+
+  // The first counter values seen are the starting point, not events.
+  if (!fireSynced_) {
+    seenPops_ = p.pops;
+    seenCollapses_ = p.collapses;
+    seenLands_ = p.lands;
+    fireSynced_ = true;
+  }
+  const Source hearthAt = place_[kHearth].src;
+  // A twig cracks in the fire: a small break, but only now and then (AmbientParams::pops counts every third crack).
+  if (p.pops != seenPops_) {
+    if (p.pops > seenPops_) {
+      const double strength = rng_.range(0.35, 0.6);
+      const Source at = popFresh_ ? popAt_ : hearthAt;
+      fireBreak(SoundId::FireplacePop, strength, &at);
+      popFresh_ = false;
+    }
+    seenPops_ = p.pops;
+  }
+  // A log breaks: the loudest thing in the fire, made of what the crackling is made of (after a recording of sticks
+  // breaking): a few snaps in quick succession and then a shower of ticks.
+  if (p.collapses != seenCollapses_) {
+    if (p.collapses > seenCollapses_) {
+      const double strength = rng_.range(0.8, 1.0);
+      const Source at = collapseFresh_ ? collapseAt_ : hearthAt;
+      fireBreak(SoundId::FireplaceSplinter, strength, &at);
+      collapseFresh_ = false;
+    }
+    seenCollapses_ = p.collapses;
+  }
+  // The broken half lands on the logs below: a heavy thump and the rattle of the logs that shift under it.
+  if (p.lands != seenLands_) {
+    if (p.lands > seenLands_) {
+      const Source at = landFresh_ ? landAt_ : hearthAt;
+      thumps_[1].start = t_;
+      thumps_[1].gain = 1.0f;
+      thumps_[1].hz = 120.0f;
+      place_[kLand].src = at;
+      place_[kLand].v.setTarget(layout_, forLayout(at), true);
+      place_[kLand].on = true;
+      for (int k = 0; k < 5; ++k) {  // (each draw is its own statement: the order of evaluation in a call is unspecified)
+        const double delay = rng_.range(0.02, 0.4);
+        const double hz = rng_.range(250.0, 950.0);
+        const double tau = rng_.range(0.025, 0.07);
+        const double amp = rng_.range(2.0, 4.5);
+        fireVoice(SoundId::FireplaceLand, delay, static_cast<float>(hz), static_cast<float>(tau), static_cast<float>(amp), &at);
+      }
+      landFresh_ = false;
+    }
+    seenLands_ = p.lands;
+  }
+
+  // A log settles in the fire now and then: a deep thump, by day and by night.
+  if (nextThump_ == 0) nextThump_ = t_ + rng_.range(8.0, 30.0);
+  if (t_ >= nextThump_) {
+    const double hz = rng_.range(70.0, 100.0);
+    const double level = rng_.range(0.6, 1.0);
+    const double sx = fxRng_.range(-0.3, 0.3);
+    nextThump_ = t_ + rng_.range(20.0, 70.0);
+    holdIfOnce(SoundId::FireplaceThump, nextThump_);
+    if (embers > 0.03f) {
+      thumps_[0].start = t_;
+      thumps_[0].gain = static_cast<float>(level) * (0.5f + 0.5f * hearth);
+      thumps_[0].hz = static_cast<float>(hz);
+      Source at = hearthAt;
+      at.azimuth += static_cast<float>(sx * 45.0);
+      at.spread = 0.0f;
+      at.lfeSend = 1.0f;
+      place_[kLogThump].src = at;
+      place_[kLogThump].v.setTarget(layout_, forLayout(at), true);
+      place_[kLogThump].on = true;
+    }
+  }
+  for (int k = 0; k < 2; ++k) {
+    Thump& th = thumps_[k];
+    Place& pl = place_[k == 0 ? kLogThump : kLand];
+    const double s = t_ - th.start;
+    if (s < 0) continue;
+    if (s > 0.9) {
+      pl.on = false;
+      th.gain = 0;
+      continue;
+    }
+    // A tone that sinks by a third or so within a tenth of a second, and dies away.
+    const double phase = kTwoPi * th.hz * (0.55 * s + 0.45 * 0.07 * (1.0 - std::exp(-s / 0.07)));
+    const float env = static_cast<float>((1.0 - std::exp(-s / 0.004)) * std::exp(-s / (k == 0 ? 0.09 : 0.13)));
+    const float tone = static_cast<float>(std::sin(phase)) * env * th.gain;
+    if (pl.on) pl.v.add(gate(k == 0 ? SoundId::FireplaceThump : SoundId::FireplaceLand) * tone * (k == 0 ? 0.20f : 0.25f) * stereoRef_, room_, nch);
+  }
+  // The crackling: short voices in clusters, as in the recording, on the fire. By day it crackles about nineteen times a
+  // second, most of them within a tenth of a second of the one before; embers tick now and then and softly; a collapse's
+  // shower of sparks makes it race.
+  // The shower of ticks after a break (fireBreak) races it further, and the ticks are louder, the harder it broke.
+  const bool showering = t_ < tickUntil_;
+  const float race = showering ? 1.0f + 6.0f * tickGain_ * static_cast<float>((tickUntil_ - t_) / 0.35) : 1.0f;
+  if (!showering) tickGain_ = 0.0f;
+  const float rate = (0.16f + 0.84f * hearth) * (0.6f + 0.4f * embers) * (1.0f + 3.0f * sparks_) * race;
+  if (nextCrackle_ == 0) nextCrackle_ = t_ + 0.05;
+  if (t_ >= nextCrackle_) {
+    const double uf = rng_.uniform();
+    const double ut = rng_.uniform();
+    const double ua = rng_.uniform();
+    const double uc = rng_.uniform();
+    const double ug = rng_.uniform();
+    const double dx = fxRng_.range(-0.5, 0.5);
+    const double dy = fxRng_.range(0.0, 12.0);
+    const double gap = uc < 0.82 ? 0.003 - std::log(1.0 - ug) * 0.022 : 0.08 - std::log(1.0 - ug) * 0.18;
+    nextCrackle_ = t_ + gap / std::max(rate, 0.05f);
+    if (hearth + 0.4f * embers > 0.03f) {
+      const double x = std::min(-std::log(1.0 - ua), 5.5);  // loudness: exponentially spread, as measured (-8 dB to +20 dB about the bed)
+      const float amp = static_cast<float>(std::pow(10.0, (-8.5 + 6.3 * x) / 20.0)) * (uf < 0.08 ? 0.5f : 1.0f) * (0.2f + 0.8f * std::min(1.0f, hearth + 0.35f * embers)) * (showering ? 1.0f + 1.5f * tickGain_ : 1.0f);
+      // Most are ticks (2 to 6 kHz), one in twelve a duller knock (170 to 500 Hz); embers tick a little higher.
+      const bool knock = uf < 0.08;
+      const float hz = static_cast<float>((knock ? 170.0 * std::pow(3.0, uf / 0.08) : 2000.0 * std::pow(3.0, (uf - 0.08) / 0.92)) * (1.0 + 0.3 * (1.0 - hearth)));
+      const float tau = static_cast<float>((knock ? 0.03 * std::pow(5.0, ut) : 0.004 * std::pow(12.0, 0.7 * (1.0 - uf) + 0.3 * ut)));  // the lower, the longer
+      Source at = hearthAt;
+      at.azimuth += static_cast<float>(dx * 45.0);
+      at.elevation += static_cast<float>(dy);
+      at.spread = 0.0f;
+      at.lfeSend = 0.1f;
+      fireVoice(SoundId::FireplaceCrackle, 0.0, hz, tau, amp, &at);
+    }
+  }
+  for (int i = 0; i < kFireVoices; ++i) {
+    Crackle& c = crackles_[i];
+    if (!c.live) continue;
+    const double s = t_ - c.start;
+    if (s < 0) continue;
+    Place& pl = place_[kCrackle0 + i];
+    if (s > 9.0 * c.tau + 0.01) {
+      c.live = false;
+      pl.on = false;
+      continue;
+    }
+    const float env = static_cast<float>((1.0 - std::exp(-s / 0.0004)) * std::exp(-s / c.tau));
+    const float burst = noise(rng_) * env * c.amp;
+    c.low += c.coef * c.band;
+    const float high = burst - c.low - 0.7f * c.band;
+    c.band += c.coef * high;
+    c.top += (c.band - c.top) * lowCrackleTop_;
+    pl.v.add(gate(c.sound) * c.top * c.norm * 0.027f * stereoRef_, room_, nch);
+  }
+
+  // Slow unevenness of the roar and a quick flutter of the hiss, shared by every speaker.
+  const float wanderK = coeff(1.0f / 0.7f / 6.28f), flutterK = coeff(1.0f / 9.0f / 6.28f), splashK = coeff(1.0f / 28.0f / 6.28f);
+  const float w0 = noise(rng_);
+  const float w1 = noise(rng_);
+  const float w2 = noise(rng_);
+  hearthWander_ += (w0 / (0.577f * std::sqrt(wanderK / 2.0f)) - hearthWander_) * wanderK;
+  hearthFlutter_ += (w1 / (0.577f * std::sqrt(flutterK / 2.0f)) - hearthFlutter_) * flutterK;
+  streamSplash_ += (w2 / (0.577f * std::sqrt(splashK / 2.0f)) - streamSplash_) * splashK;
+  const float roarMod = std::clamp(1.0f + 0.25f * hearthWander_, 0.3f, 1.8f);
+  const float hissMod = std::clamp(1.0f + 0.35f * hearthFlutter_, 0.2f, 2.0f);
+  const float splashMod = std::clamp(0.7f + 0.5f * streamSplash_, 0.1f, 1.8f);
+  const float roarGain = 0.2f * embers * embers + 0.8f * hearth;
+  const float hissGain = std::pow(hearth, 1.3f);
+  const float sizzle = wetness_ * wetness_;
+
+  for (int ch = 0; ch < chains_; ++ch) {
+    if (!live(AmbientKind::Fireplace, ch)) continue;
+    Rng& r = chainRng(ch);
+    const float n1 = noise(r) * noiseScale_;
+    const float n2 = noise(r) * noiseScale_;
+    const float n3 = noise(r) * noiseScale_;
+    const float n4 = noise(r) * noiseScale_;
+    // The roar: low-passed noise (the recording's power sits under 120 Hz), a faint breath for embers.
+    hearthLow_[ch][0] += (n1 - hearthLow_[ch][0]) * lowHearth_;
+    hearthLow_[ch][1] += (hearthLow_[ch][0] - hearthLow_[ch][1]) * lowHearth_;
+    const float roar = gate(SoundId::FireplaceRoar) * hearthLow_[ch][1] * 1.6f * roarGain * roarMod;
+    // The hiss of the flames: noise between 1.2 and 9 kHz, fluttering, from where the fire is.
+    fireHissLow_[ch] += (n2 - fireHissLow_[ch]) * lowHissCut_;
+    fireHissTop_[ch][0] += (n2 - fireHissTop_[ch][0]) * lowHissTop_;
+    fireHissTop_[ch][1] += (fireHissTop_[ch][0] - fireHissTop_[ch][1]) * lowHissTop_;
+    const float hiss = gate(SoundId::FireplaceHiss) * weight(kHearth, ch) * (fireHissTop_[ch][1] - fireHissLow_[ch]) * 0.035f * hissGain * hissMod;
+    // The splash of water: noise from 300 Hz to 4.5 kHz that splashes unevenly, from where it hits.
+    waterLow_[ch][0] += (n3 - waterLow_[ch][0]) * lowStream_;
+    waterLow_[ch][1] += (n3 - waterLow_[ch][1]) * lowStreamCut_;
+    const float water = gate(SoundId::FireplaceWater) * weight(kStream, ch) * (waterLow_[ch][0] - waterLow_[ch][1]) * 0.45f * water_ * splashMod;
+    // Steam and the sizzle of the soaked wood: a bright hiss and a patter of tiny grains (the peaks of the noise), dying with the wet.
+    fizz_[ch][0] += (n4 * n4 * n4 * 3.0f - fizz_[ch][0]) * lowFizz_;
+    fizz_[ch][1] += (n4 - fizz_[ch][1]) * lowFizzCut_;
+    const float steam = gate(SoundId::FireplaceSteam) * weight(kHearth, ch) * ((n4 - fizz_[ch][1]) * 0.08f + fizz_[ch][0] * 0.3f) * sizzle * (0.4f + 0.6f * water_);
+    // The air blown into the embers: a soft, breathy noise from 260 Hz to 2.4 kHz that swells with each puff, from the coals.
+    blowLow_[ch][0] += (n3 - blowLow_[ch][0]) * lowBlow_;
+    blowLow_[ch][1] += (n3 - blowLow_[ch][1]) * lowBlowCut_;
+    const float blow = gate(SoundId::FireplaceBlow) * weight(kHearth, ch) * (blowLow_[ch][0] - blowLow_[ch][1]) * 0.5f * air_ * air_;
+    out[ch] = roar + hiss + water + steam + blow;
+  }
+  flushRoom(voiceOut_, mixFire);
 }
 
 void Ambience::mountainSample(const AmbientParams& p, float out[kMaxChannels]) {
@@ -1551,7 +1842,7 @@ void Ambience::menaceSample(const AmbientParams& p, float out[kMaxChannels]) {
 }
 
 void Ambience::render(const AmbientParams& p, float* out, int frames) {
-  const float kPresence = coeff(0.6f), kRain = coeff(1.5f), kNight = coeff(3.0f), kVolume = coeff(0.05f), kStorm = coeff(2.0f), kSlide = coeff(0.4f), kFast = coeff(12.0f);
+  const float kPresence = coeff(0.6f), kRain = coeff(1.5f), kNight = coeff(3.0f), kVolume = coeff(0.05f), kStorm = coeff(2.0f), kSlide = coeff(0.4f), kFast = coeff(12.0f), kHearth = coeff(0.5f), kSparks = coeff(0.3f);
   const float lowRoll = coeff(1.0f / 0.35f / 6.28f);
   const float rollScale = 1.0f / (0.577f * std::sqrt(lowRoll / 2.0f));
   const float lowRain = coeff(1.0f / 2500.0f / 6.28f), lowRainBody = coeff(1.0f / 1200.0f / 6.28f), lowRainPatter = coeff(1.0f / 900.0f / 6.28f);
@@ -1571,6 +1862,7 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
   if (p.kind == AmbientKind::Aquarium) aimAquarium(p);
   if (p.kind == AmbientKind::Forest) aimForest(p);
   if (p.kind == AmbientKind::Moon) aimMoon(p);
+  if (p.kind == AmbientKind::Fireplace) aimFireplace(p);
   if (!flashesSynced_) { seenFlashes_ = p.flashes; flashesSynced_ = true; }
   // Lightning: each new flash brings an immediate clap.
   if (p.flashes != seenFlashes_) {
@@ -1611,6 +1903,12 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
     approach(menace_, p.menace, kStorm);
     approach(flames_, p.kind == AmbientKind::City ? p.flames : 0.0f, kFast);
     approach(wingedNear_, p.kind == AmbientKind::City ? (p.winged > 0.0f ? 1.0f : 0.0f) : 0.0f, kFast);
+    approach(hearth_, p.kind == AmbientKind::Fireplace ? p.hearth : 0.0f, kHearth);
+    approach(embers_, p.kind == AmbientKind::Fireplace ? p.embers : 0.0f, kHearth);
+    approach(sparks_, p.kind == AmbientKind::Fireplace ? p.sparks : 0.0f, kSparks);
+    approach(water_, p.kind == AmbientKind::Fireplace ? p.water : 0.0f, kSparks);
+    approach(wetness_, p.kind == AmbientKind::Fireplace ? p.wet : 0.0f, kRain);
+    approach(air_, p.kind == AmbientKind::Fireplace ? p.air : 0.0f, kSparks);
     approach(volume_, p.volume, kVolume);
 
     // Gusts: slow swells plus a random drift, so they never repeat evenly.
@@ -1834,17 +2132,19 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
         if (shotEnv[shot] > 0 && place_[kShot0 + shot].on) place_[kShot0 + shot].v.add(gate(SoundId::DesertShot) * crack * shotEnv[shot] * 0.35f * stereoRef_, room_, layout_.channels());
     }
     flushRoom(menaceBus_, 1.0f);
-    float aq[kMaxChannels], desert[kMaxChannels], moon[kMaxChannels], mountains[kMaxChannels], city[kMaxChannels];
+    float aq[kMaxChannels], desert[kMaxChannels], moon[kMaxChannels], mountains[kMaxChannels], city[kMaxChannels], fire[kMaxChannels];
     std::fill(aq, aq + chains_, 0.0f);
     std::fill(desert, desert + chains_, 0.0f);
     std::fill(moon, moon + chains_, 0.0f);
     std::fill(mountains, mountains + chains_, 0.0f);
     std::fill(city, city + chains_, 0.0f);
+    std::fill(fire, fire + chains_, 0.0f);
     if (mix_[static_cast<int>(AmbientKind::Aquarium)] > 1e-3f) aquariumSample(p, aq);
     if (mix_[static_cast<int>(AmbientKind::Desert)] > 1e-3f) desertSample(p, desert);
     if (mix_[static_cast<int>(AmbientKind::Moon)] > 1e-3f) moonSample(p, moon);
     if (mix_[static_cast<int>(AmbientKind::Mountains)] > 1e-3f) mountainSample(p, mountains);
     if (mix_[static_cast<int>(AmbientKind::City)] > 1e-3f) citySample(p, city);
+    if (mix_[static_cast<int>(AmbientKind::Fireplace)] > 1e-3f) fireplaceSample(p, fire);
 
     // The forest's voices: the lightning's snap (a single sound, which is the same in both ears of a stereo
     // pair) from where it struck, and the crickets, each at its own place in a room.
@@ -1934,6 +2234,7 @@ void Ambience::render(const AmbientParams& p, float* out, int frames) {
                            moon[ch] * (mix_[static_cast<int>(AmbientKind::Moon)] * bedGain_[static_cast<int>(AmbientKind::Moon)][ch]) +
                            mountains[ch] * (mix_[static_cast<int>(AmbientKind::Mountains)] * bedGain_[static_cast<int>(AmbientKind::Mountains)][ch]) +
                            city[ch] * (mix_[static_cast<int>(AmbientKind::City)] * bedGain_[static_cast<int>(AmbientKind::City)][ch]) +
+                           fire[ch] * (mix_[static_cast<int>(AmbientKind::Fireplace)] * bedGain_[static_cast<int>(AmbientKind::Fireplace)][ch]) +
                            voiceOut_[ch];  // (the placed sounds of the scenes are scaled by their scene's presence already)
       chain[ch] = softClip(sample) * volume_ * 0.8f;
       bassIn += chain[ch];

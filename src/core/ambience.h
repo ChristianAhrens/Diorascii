@@ -76,6 +76,25 @@ struct AmbientParams {
   float winged = 0;
   /// Counts the poachers' rifle shots (World::shotCount()); each one cracks.
   unsigned shots = 0;
+  /// How strongly the fire burns, from 0 to 1 (Fireplace::flame(), lifted by the leap after a collapse): the roar,
+  /// the hiss and the crackling of the flames. 0 by night and right after the water.
+  float hearth = 0;
+  /// How brightly the embers glow, from 0 to 1 (Fireplace::glow()): their soft breath and ticking.
+  float embers = 0;
+  /// The shower of sparks after a collapse, from 1 as the broken half lands to 0 (Fireplace::collapseLevel()): the crackling races.
+  float sparks = 0;
+  /// How hard the splash of water hits the fire, from 0 to 1 (Fireplace::hiss()).
+  float water = 0;
+  /// How soaked the fire is, from 0 (undisturbed) to 1 (just put out) (Fireplace::wet()): steam and the sizzle of the wet wood.
+  float wet = 0;
+  /// How hard air is blown into the embers, from 0 to 1 (Fireplace::air()): the puffs of the burning down's last act.
+  float air = 0;
+  /// Counts cracks of the wood (Fireplace::crackCount()): ambientFor passes every third one, each is heard as a small break of a twig.
+  unsigned pops = 0;
+  /// Counts collapses (Fireplace::collapseCount()): a log breaks, with a few snaps and a shower of ticks.
+  unsigned collapses = 0;
+  /// Counts broken halves that have landed (Fireplace::landCount()): a heavy thump and the rattle of the logs.
+  unsigned lands = 0;
   /// Where each continuous sound source stands (World::emitter): its level is the matching field above
   /// (`whale`, `tornado`, ...) and its x, y and depth place it on the stage. Indexed by EmitterKey. Not
   /// yet used by the synth (the scenes switch to it in phase 6 of the multichannel plan).
@@ -176,6 +195,18 @@ class Ambience {
   void moonSample(const AmbientParams& p, float out[kMaxChannels]);
   /// One sample of the city's sound, per bed chain as for the aquarium.
   void citySample(const AmbientParams& p, float out[kMaxChannels]);
+  /// One sample of the fireplace's sound, per bed chain as for the aquarium.
+  void fireplaceSample(const AmbientParams& p, float out[kMaxChannels]);
+  /// Aims the fireplace's placed sounds (the fire's hiss and steam, the splash of water) at their emitters.
+  void aimFireplace(const AmbientParams& p);
+  /// One short voice of the fire (a slot of `crackles_`), `delay` seconds from now: a burst of noise through a resonance at `hz` that
+  /// dies away with time constant `tau`, `amp` loud, heard from `at` (or from where the fire is if null). `sound`
+  /// says which sound it is (crackling, a pop, the splinter of a collapse or the rattle of a landing).
+  void fireVoice(SoundId sound, double delay, float hz, float tau, float amp, const Source* at = nullptr);
+  /// A piece of wood breaking, the loudest thing in a fire but made of the same stuff as its crackling: two or three quick
+  /// broadband snaps (a knock, a body and a tick of each) 20 to 80 ms apart, the last one the loudest, and then a shower of
+  /// ticks (the crackling, raced up for a third of a second). `strength` is 1 for a log and about 0.5 for a twig.
+  void fireBreak(SoundId sound, double strength, const Source* at);
   /// One sample of the mountains' sound, per bed chain as for the aquarium.
   void mountainSample(const AmbientParams& p, float out[kMaxChannels]);
   /// One sample of the second catastrophe of the current scene, per bed chain (silent without one).
@@ -190,6 +221,8 @@ class Ambience {
   void route();
   /// Recomputes the slowly drifting level of every bed chain of every scene (called every few samples).
   void updateDrift();
+  /// How many voices the fire has at once (crackles, snaps of a break, rattle): a new one takes a free slot, or else the oldest.
+  static constexpr int kFireVoices = 20;
   /// Where the placed sounds are (see Place): the ids of the sources of the city.
   enum PlaceId : int {
     kEngine0 = 0,                 ///< the four passing cars (kEngine0 + slot)
@@ -221,7 +254,12 @@ class Ambience {
     kDebris,                      ///< the debris that patters down round it
     kZap,                         ///< the alien's warble
     kMeteor,                      ///< the big meteor's rumble as it falls
-    kPlaceCount = kMeteor + 1
+    kHearth,                      ///< the fire: the hiss of the flames, steam and sizzle (a diffuse source)
+    kStream,                      ///< the splash of water where it hits the logs
+    kLand,                        ///< the thump of the broken half landing
+    kLogThump,                    ///< a log settling in the fire
+    kCrackle0,                    ///< the voices of the crackling (kCrackle0 + slot), which are also the pops, the breaks and the rattle
+    kPlaceCount = kCrackle0 + kFireVoices
   };
   /// A sound source placed in the room: its place (a direction, spread and bass send), the smoothed
   /// gains towards every speaker, and whether it is sounding.
@@ -559,6 +597,39 @@ class Ambience {
   bool shotsSynced_ = false;
   unsigned seenImpacts_ = 0;
   bool impactsSynced_ = false;
+  /// One voice of the fire's crackling (see fireVoice()): a noise burst through a resonance.
+  struct Crackle {
+    double start = -10;   ///< when it starts (seconds; later than now while it waits)
+    float amp = 0, tau = 0.03f, hz = 800;  ///< how loud, how fast it dies away, its pitch
+    float low = 0, band = 0, top = 0;      ///< state of the resonance, and of the low-pass that takes the top off its output
+    float coef = 0;                        ///< its frequency coefficient
+    float norm = 1;                        ///< what evens out the loudness of the resonances (a narrow one passes less of the noise)
+    bool live = false;                     ///< sounding or waiting
+    SoundId sound = SoundId::FireplaceCrackle;  ///< which sound it belongs to
+  };
+  Crackle crackles_[kFireVoices];             ///< the voices (a new one takes a free slot, or else the oldest)
+  double nextCrackle_ = 0;           ///< when the next crackle comes (0 = not planned)
+  float hearth_ = 0, embers_ = 0, sparks_ = 0, water_ = 0, wetness_ = 0, air_ = 0;  ///< smoothed fire parameters
+  float hearthLow_[kMaxChannels][2] = {};  ///< two low-pass stages of the flames' roar, per chain
+  float fireHissLow_[kMaxChannels] = {}, fireHissTop_[kMaxChannels][2] = {};  ///< the low-pass stage (about 1.2 kHz) that is taken off the flames' hiss and the two (about 6 kHz) that round it off, per chain
+  float waterLow_[kMaxChannels][2] = {};   ///< band limits of the splash of water, per chain
+  float blowLow_[kMaxChannels][2] = {};    ///< band limits of the air blown into the embers, per chain
+  float fizz_[kMaxChannels][2] = {};       ///< the sizzle of the wet wood: its grains (low-passed cubed noise) and the steam's low end, per chain
+  float hearthWander_ = 0, hearthFlutter_ = 0, streamSplash_ = 0;  ///< slow unevenness of the roar, quick flutter of the hiss, and splashing of the water
+  float lowHearth_ = 0, lowHissCut_ = 0, lowHissTop_ = 0, lowStream_ = 0, lowStreamCut_ = 0, lowBlow_ = 0, lowBlowCut_ = 0, lowFizz_ = 0, lowFizzCut_ = 0, lowCrackleTop_ = 0;  ///< fireplace filter coefficients
+  /// A thump of the fire: a log settling, or the broken half landing.
+  struct Thump {
+    double start = -10;   ///< when it started
+    float gain = 0, hz = 90;  ///< how loud it is and where its tone starts
+  };
+  Thump thumps_[2];                  ///< [0] a log settling, [1] the landing
+  double nextThump_ = 0;             ///< when a log settles next (0 = not planned)
+  double tickUntil_ = -10;           ///< until when the crackling is raced up by a break (seconds)
+  float tickGain_ = 0;               ///< how hard: 1 for a log, about 0.5 for a twig
+  Source popAt_, collapseAt_, landAt_;  ///< where the latest crack, break and landing happened
+  bool popFresh_ = false, collapseFresh_ = false, landFresh_ = false;  ///< an event came in that no sound has used yet
+  unsigned seenPops_ = 0, seenCollapses_ = 0, seenLands_ = 0;  ///< counters as the synth last saw them
+  bool fireSynced_ = false;          ///< the first counter values seen are the starting point
 };
 
 }  // namespace dio

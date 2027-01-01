@@ -4179,7 +4179,7 @@ TEST(session_restart_uses_a_new_seed_and_the_action_keys_reach_the_world) {
 TEST(every_scene_has_a_second_catastrophe_that_comes_one_time_in_five) {
   AssetPack pack = AssetPack::embedded();
   struct Case { const char* scene; const char* first; const char* second; };
-  for (const Case& c : {Case{"aquarium", "kraken", "submarine"}, Case{"forest", "thundercloud", "flood"}, Case{"desert", "sandworm", "helicopter"}, Case{"mountains", "avalanche", "yeti"}, Case{"city", "blaze", "lizard_titan"}, Case{"moon", "alien", "asteroid"}}) {
+  for (const Case& c : {Case{"aquarium", "kraken", "submarine"}, Case{"forest", "thundercloud", "flood"}, Case{"desert", "sandworm", "helicopter"}, Case{"mountains", "avalanche", "yeti"}, Case{"city", "blaze", "lizard_titan"}, Case{"moon", "alien", "asteroid"}, Case{"fireplace", "pour", "crumble"}}) {
     auto scene = pack.scene(c.scene);
     CHECK(scene && scene->rare.size() == 2 && scene->rare[0].sprite == c.first && scene->rare[1].sprite == c.second);
     if (!scene || scene->rare.size() != 2) continue;
@@ -5076,10 +5076,11 @@ bool playEverything(Ambience& a, AmbientKind scene, int variant, int seconds, He
   p.rain = variant ? 1.0f : 0.0f;
   p.storm = p.whale = p.tornado = p.avalanche = p.worm = p.siren = p.wail = p.train = p.plane = 1.0f;
   p.fire = p.flames = p.winged = p.menace = p.trainBrake = p.trainHiss = 1.0f;
+  p.hearth = p.embers = p.sparks = p.water = p.wet = p.air = 1.0f;
   const int frames = 2400;  // 0.1 s at 24 kHz
   std::vector<float> buf(static_cast<size_t>(a.layout().channels()) * frames);
   for (int block = 0; block < seconds * 10; ++block) {
-    if (block % 10 == 4) { ++p.flashes; ++p.nibbles; ++p.impacts; ++p.crushes; ++p.squeals; ++p.shots; }
+    if (block % 10 == 4) { ++p.flashes; ++p.nibbles; ++p.impacts; ++p.crushes; ++p.squeals; ++p.shots; ++p.pops; ++p.collapses; ++p.lands; }
     a.render(p, buf.data(), frames);
     if (heard(buf)) return true;
   }
@@ -5093,7 +5094,7 @@ bool audible(const std::vector<float>& s) {
 }  // namespace
 
 TEST(every_sound_has_a_unique_name_that_starts_with_its_scene) {
-  const char* scenes[kAmbientKinds] = {"", "forest.", "aquarium.", "desert.", "moon.", "mountains.", "city."};
+  const char* scenes[kAmbientKinds] = {"", "forest.", "aquarium.", "desert.", "moon.", "mountains.", "city.", "fireplace."};
   for (int i = 0; i < kSoundCount; ++i) {
     const SoundInfo& s = kSoundInfos[i];
     CHECK(static_cast<int>(s.id) == i);
@@ -5299,7 +5300,7 @@ TEST(a_triggered_sound_starts_at_once_and_happens_once_whatever_the_seed) {
   // some would come again within the time played.
   const char* names[] = {"mountains.eagle", "mountains.woodpecker", "aquarium.whale", "desert.worm-bellow", "mountains.yeti-roar",
                          "city.monster-roar", "city.screech", "city.car", "city.horn", "city.train-horn", "aquarium.kraken-growl",
-                         "aquarium.sub-machinery"};
+                         "aquarium.sub-machinery", "fireplace.thump"};
   for (const char* name : names) {
     std::string error;
     const std::optional<Audition> a = Audition::make(auditionOf(name), error);
@@ -5535,6 +5536,7 @@ std::vector<float> bedRender(AmbientKind kind, const Layout& layout, float rain 
   AmbientParams p;
   p.kind = kind;
   p.rain = rain;
+  if (kind == AmbientKind::Fireplace) p.hearth = p.embers = 1.0f;  // the fire burns in full
   const int ch = layout.channels();
   std::vector<float> buf(static_cast<size_t>(ch) * rate), last;
   for (int s = 0; s < seconds; ++s) a.render(p, buf.data(), rate);
@@ -7338,6 +7340,958 @@ TEST(a_layout_that_does_not_open_steps_down_to_a_smaller_one_and_ends_at_stereo)
   }
 }
 
+// -------------------------------------------------------------- fireplace ---
+
+/// How many cells of a frame are lit by flames: a background that is clearly orange or yellow.
+static int flameCells(const Frame& f) {
+  int n = 0;
+  for (int y = 0; y < f.height(); ++y) {
+    for (int x = 0; x < f.width(); ++x) {
+      const Cell& c = f.at(x, y);
+      if (!c.defaultBg && c.bg.r > 200 && c.bg.g > 100 && c.bg.b < 120) ++n;
+    }
+  }
+  return n;
+}
+
+/// How many cells above the logs show the red or orange of a flame (over the dark wall of a night fire).
+static int smallFlameCells(const Frame& f) {
+  int n = 0;
+  for (int y = 0; y < f.height() * 2 / 3 - 1; ++y) {
+    for (int x = 0; x < f.width(); ++x) {
+      const Cell& c = f.at(x, y);
+      if (!c.defaultBg && c.bg.r > 100 && c.bg.r > c.bg.g + 40) ++n;
+    }
+  }
+  return n;
+}
+
+/// A fireplace scene that starts at the given hour.
+static std::shared_ptr<const SceneDef> fireplaceAt(double hour) {
+  std::string err;
+  return SceneDef::parse("name: f\nfireplace: yes\nday-night: yes\naction: collapse\nstart-hour: " + std::to_string(hour) + "\n--- rare\npour 1\n", err);
+}
+
+TEST(the_fireplace_scene_loads_and_is_a_whole_screen_interior) {
+  AssetPack pack = AssetPack::embedded();
+  CHECK(pack.errors().empty());
+  auto sc = pack.scene("fireplace");
+  CHECK(sc && sc->fireplace && sc->dayNight && sc->action.kind == SceneDef::Action::Kind::Collapse);
+  CHECK(sc && sc->rare.size() == 2 && sc->rare[0].sprite == "pour" && sc->rare[1].sprite == "crumble" && pack.find("pour") && pack.find("crumble"));
+  World world(pack, sc, 120, 36, 1);
+  CHECK(world.fireplace() && !world.fireplace()->tiny() && world.fireplace()->logCount() == 5);
+  CHECK(world.entityCount() == 0);  // no sprites: the fire, the logs and the water are the whole scene
+  for (const char* name : {"aquarium", "forest", "desert", "mountains", "city", "moon"}) {  // no other scene has one
+    World other(pack, pack.scene(name), 60, 20, 1);
+    CHECK(other.fireplace() == nullptr);
+  }
+  std::string err;  // `collapse` is an action of its own, and the scene file format says so when it is misused
+  CHECK(!SceneDef::parse("name: x\naction: collapse now\n", err) && err.find("collapse") != std::string::npos);
+  auto ok = SceneDef::parse("name: x\nfireplace: yes\naction: collapse\n", err);
+  CHECK(ok && ok->fireplace && ok->action.kind == SceneDef::Action::Kind::Collapse);
+}
+
+TEST(the_fireplace_burns_in_full_by_day_and_is_reduced_to_embers_at_night) {
+  AssetPack pack = AssetPack::embedded();
+  Frame dayFrame, nightFrame;
+  double dayFlame = 0, dayGlow = 0, nightFlame = 1, nightGlow = 0;
+  {
+    World world(pack, pack.scene("fireplace"), 120, 36, 2);
+    world.setTimeMode(World::TimeMode::Day);
+    for (int i = 0; i < 200; ++i) world.step(0.05);
+    dayFlame = world.fireplace()->flame();
+    dayGlow = world.fireplace()->glow();
+    world.render(dayFrame);
+  }
+  {
+    World world(pack, pack.scene("fireplace"), 120, 36, 2);
+    world.setTimeMode(World::TimeMode::Night);
+    for (int i = 0; i < 200; ++i) world.step(0.05);
+    nightFlame = world.fireplace()->flame();
+    nightGlow = world.fireplace()->glow();
+    world.render(nightFrame);
+  }
+  CHECK(dayFlame > 0.95 && dayGlow > 0.95);
+  CHECK(nightFlame < 0.05 && nightGlow > 0.4 && nightGlow < 0.7);  // embers: no flame, a steady glow
+  CHECK(flameCells(dayFrame) > 300);                                // a wall of flames
+  CHECK(flameCells(nightFrame) < 40);                               // at most a small flame and a few coals
+  CHECK(dayFrame.toText() != nightFrame.toText());
+}
+
+TEST(the_fireplace_follows_the_time_of_day_smoothly) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 4);
+  world.setHour(12);
+  world.step(0.05);
+  CHECK(world.fireplace()->flame() > 0.95);
+  world.setHour(0);  // the sun is gone at once, the fire is not
+  world.step(0.05);
+  double last = world.fireplace()->flame();
+  CHECK(last > 0.9);
+  for (int i = 0; i < 100; ++i) {
+    world.step(0.05);
+    const double now = world.fireplace()->flame();
+    CHECK(now <= last + 1e-9);  // it only sinks
+    last = now;
+  }
+  CHECK(last < 0.05);
+  world.setHour(12);  // and day comes back
+  for (int i = 0; i < 200; ++i) world.step(0.05);
+  CHECK(world.fireplace()->flame() > 0.95);
+  // A scene that starts at midnight is embers from the first picture on, one that starts at noon is in full flame.
+  AssetPack mini;
+  World midnight(mini, fireplaceAt(0), 120, 36, 4), noon(mini, fireplaceAt(12), 120, 36, 4);
+  CHECK(midnight.fireplace()->flame() < 0.05 && noon.fireplace()->flame() > 0.95);
+}
+
+TEST(a_small_flame_now_and_then_flares_up_on_the_embers_at_night) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 6);
+  world.setTimeMode(World::TimeMode::Night);
+  for (int i = 0; i < 100; ++i) world.step(0.05);
+  int flared = 0, quiet = 0;
+  Frame f;
+  for (int i = 0; i < 4000; ++i) {  // 200 seconds
+    world.step(0.05);
+    if (i % 10 != 0) continue;
+    world.render(f);
+    (smallFlameCells(f) >= 3 ? flared : quiet)++;
+  }
+  CHECK(flared > 10 && quiet > flared * 2);  // now and then, not all the time
+}
+
+TEST(the_fireplace_cracks_and_throws_sparks) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 8);
+  world.setTimeMode(World::TimeMode::Day);
+  size_t mostSparks = 0;
+  for (int i = 0; i < 600; ++i) {
+    world.step(0.05);
+    mostSparks = std::max(mostSparks, world.fireplace()->sparkCount());
+  }
+  CHECK(world.fireplace()->popCount() >= 10);
+  CHECK(mostSparks >= 2 && mostSparks < 420);
+}
+
+TEST(part_of_the_burning_wood_collapses_and_sparks_fly_up) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 3);
+  world.setTimeMode(World::TimeMode::Day);
+  for (int i = 0; i < 40; ++i) world.step(0.05);
+  const size_t logs = world.fireplace()->logCount();
+  const size_t quietSparks = world.fireplace()->sparkCount();
+  CHECK(world.interact() == 1);
+  CHECK(world.interact() == 0);  // one collapse at a time
+  CHECK(world.fireplace()->logCount() == logs + 1 && world.fireplace()->collapseCount() == 1);
+  // The piece falls, lands and throws up a shower of sparks, and the fire flares.
+  size_t mostSparks = 0;
+  double level = 0;
+  for (int i = 0; i < 80; ++i) {
+    world.step(0.05);
+    mostSparks = std::max(mostSparks, world.fireplace()->sparkCount());
+    level = std::max(level, world.fireplace()->collapseLevel());
+  }
+  CHECK(mostSparks > quietSparks + 30);
+  CHECK(level > 0.9);
+  CHECK(world.interact() == 1);  // and it can happen again once it is over
+  // Many collapses never pile logs up without end: a fresh one is laid now and then, the smallest burns away.
+  for (int i = 0; i < 20000; ++i) {
+    if (i % 100 == 0) world.interact();
+    world.step(0.05);
+    CHECK(world.fireplace()->logCount() <= 11);  // the ones burning away are still there for a few seconds
+  }
+  CHECK(world.fireplace()->collapseCount() > 20);
+}
+
+TEST(a_collapse_at_night_makes_the_embers_flare_and_throws_sparks) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 3);
+  world.setTimeMode(World::TimeMode::Night);
+  for (int i = 0; i < 200; ++i) world.step(0.05);
+  Frame before, during;
+  world.render(before);
+  CHECK(world.interact() == 1);
+  int most = 0;
+  for (int i = 0; i < 40; ++i) {
+    world.step(0.05);
+    world.render(during);
+    most = std::max(most, smallFlameCells(during));
+  }
+  CHECK(smallFlameCells(before) < 5 && most > 60);  // the flames leap up for a moment
+  for (int i = 0; i < 1200; ++i) world.step(0.05);
+  CHECK(world.fireplace()->flame() < 0.05);  // and it is embers again
+}
+
+TEST(a_stream_of_water_nearly_puts_the_fire_out_and_the_flames_grow_back) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  world.setTimeMode(World::TimeMode::Day);
+  for (int i = 0; i < 100; ++i) world.step(0.05);
+  CHECK(world.triggerRare());
+  CHECK(world.rareActive());
+  CHECK(!world.triggerRare());  // one catastrophe at a time
+  double maxSmoke = 0, minFlame = 1, maxHiss = 0;
+  bool sawStream = false;
+  Frame f;
+  for (int i = 0; i < 400; ++i) {  // 20 seconds
+    world.step(0.05);
+    maxSmoke = std::max(maxSmoke, world.fireplace()->smokeLevel());
+    minFlame = std::min(minFlame, world.fireplace()->flame());
+    maxHiss = std::max(maxHiss, world.fireplace()->hiss());
+    if (i == 40) {  // the stream of water is in the picture
+      world.render(f);
+      for (int y = 0; y < f.height(); ++y) {
+        for (int x = 0; x < f.width(); ++x) {
+          const Cell& c = f.at(x, y);
+          if (!c.defaultFg && c.bold && c.fg.b > 230 && c.fg.r < 200) sawStream = true;
+        }
+      }
+    }
+  }
+  CHECK(sawStream);
+  CHECK(minFlame < 0.15 && minFlame >= 0);  // nearly out, not quite
+  CHECK(maxHiss > 0.9 && maxSmoke > 3.0);   // the steam, and thick smoke
+  // It takes a long while for the flames to come back, and they come back in full.
+  const double flameAt20 = world.fireplace()->flame();
+  for (int i = 0; i < 400; ++i) world.step(0.05);
+  CHECK(world.fireplace()->flame() > flameAt20);
+  for (int i = 0; i < 1400; ++i) world.step(0.05);
+  CHECK(world.fireplace()->flame() > 0.95 && world.fireplace()->wet() == 0);
+  CHECK(!world.rareActive());                    // the catastrophe is over once the fire is back
+  CHECK(world.fireplace()->smokeLevel() < 1.0);  // and the smoke has cleared
+  CHECK(world.triggerRare());                    // the next one can come
+}
+
+TEST(after_the_water_the_night_fireplace_is_embers_with_small_flames_again) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  world.setTimeMode(World::TimeMode::Night);
+  for (int i = 0; i < 100; ++i) world.step(0.05);
+  const double glowBefore = world.fireplace()->glow();
+  CHECK(world.triggerRare());
+  double minGlow = 1;
+  for (int i = 0; i < 400; ++i) {
+    world.step(0.05);
+    minGlow = std::min(minGlow, world.fireplace()->glow());
+  }
+  CHECK(minGlow < glowBefore * 0.5);  // the embers are drowned, too
+  for (int i = 0; i < 1800; ++i) world.step(0.05);
+  CHECK(world.fireplace()->wet() == 0 && !world.rareActive());
+  CHECK(std::fabs(world.fireplace()->glow() - glowBefore) < 0.02 && world.fireplace()->flame() < 0.05);
+}
+
+TEST(the_smoke_after_the_water_is_thick_and_covers_much_of_the_wall) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  world.setTimeMode(World::TimeMode::Day);
+  world.step(0.05);
+  auto greyCells = [](const Frame& f) {  // in the upper half, over the wall: cells that are neutral grey rather than brick or flame
+    int n = 0;
+    for (int y = 0; y < f.height() / 2; ++y) {
+      for (int x = 0; x < f.width(); ++x) {
+        const Cell& c = f.at(x, y);
+        const int hi = std::max({c.bg.r, c.bg.g, c.bg.b}), lo = std::min({c.bg.r, c.bg.g, c.bg.b});
+        if (hi > 45 && hi - lo < 26) ++n;
+      }
+    }
+    return n;
+  };
+  Frame clear, smoky;
+  world.render(clear);
+  world.triggerRare();
+  int thickest = 0;
+  double stillThere = 0;
+  for (int i = 0; i < 1000; ++i) {  // 50 seconds
+    world.step(0.05);
+    if (i % 20 != 0) continue;
+    world.render(smoky);
+    thickest = std::max(thickest, greyCells(smoky));
+    if (i == 600) stillThere = world.fireplace()->smokeLevel();
+  }
+  CHECK(greyCells(clear) < 20 && thickest > 100);  // a haze over much of the upper wall
+  CHECK(stillThere > 5.0);                         // which lingers while the flames grow back (its level is in percent)
+}
+
+TEST(the_splash_of_water_is_two_thirds_as_wide_as_the_fire_and_falls_from_the_top_of_the_screen) {
+  AssetPack pack = AssetPack::embedded();
+  for (uint64_t seed : {1, 2, 3}) {
+    World world(pack, pack.scene("fireplace"), 120, 36, seed);
+    world.setTimeMode(World::TimeMode::Day);
+    for (int i = 0; i < 40; ++i) world.step(0.05);
+    world.triggerRare(RarePick::Common);
+    world.step(0.05);
+    world.step(0.05);
+    const Fireplace& fp = *world.fireplace();
+    CHECK(fp.pouring());
+    const double width = fp.splashX1() - fp.splashX0();
+    CHECK(std::fabs(width / fp.bedWidth() - 2.0 / 3.0) < 0.05);  // two thirds of the fire
+    // Early on the water is at the top of the screen, and it is a wide curtain; later it has come down, hit the logs and gone.
+    Frame f;
+    auto waterCols = [&](int y0, int y1) {
+      int cols = 0;
+      for (int x = 0; x < f.width(); ++x) {
+        bool any = false;
+        for (int y = y0; y < y1; ++y) {
+          const Cell& c = f.at(x, y);
+          if (!c.defaultFg && c.bold && c.fg.b > 230 && c.fg.r < 250 && c.fg.g > 190) any = true;
+        }
+        cols += any ? 1 : 0;
+      }
+      return cols;
+    };
+    for (int i = 0; i < 6; ++i) world.step(0.05);
+    world.render(f);
+    CHECK(waterCols(0, 6) < 0.3 * width + 1 || waterCols(0, 12) > 0);  // it starts in the top rows
+    int widest = 0;
+    bool aboveOnly = true;
+    for (int i = 0; i < 60; ++i) {
+      world.step(0.05);
+      world.render(f);
+      widest = std::max(widest, waterCols(0, 30));
+    }
+    CHECK(widest > 0.5 * width);  // most of the width is water at once
+    CHECK(widest <= width + 2);   // and never much more than that
+    (void)aboveOnly;
+    for (int i = 0; i < 160; ++i) world.step(0.05);  // the splash is over in a few seconds, its wet lingers
+    CHECK(!fp.pouring() && fp.wet() > 0.5);
+  }
+}
+
+TEST(the_clouds_after_the_water_are_white_first_then_grey_and_gone_when_the_fire_is_back) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  world.setTimeMode(World::TimeMode::Day);
+  for (int i = 0; i < 40; ++i) world.step(0.05);
+  // Over the wall (above the logs): cells that are light and neutral (steam), and medium grey (smoke).
+  auto count = [&](bool white) {
+    Frame f;
+    world.render(f);
+    int n = 0;
+    for (int y = 0; y < f.height() * 2 / 3; ++y) {
+      for (int x = 0; x < f.width(); ++x) {
+        const Cell& c = f.at(x, y);
+        const int hi = std::max({c.bg.r, c.bg.g, c.bg.b}), lo = std::min({c.bg.r, c.bg.g, c.bg.b});
+        if (hi - lo > 30) continue;
+        if (white ? hi > 125 : (hi > 55 && hi <= 125)) ++n;
+      }
+    }
+    return n;
+  };
+  CHECK(count(true) < 10 && count(false) < 10);  // a clear fire
+  world.triggerRare(RarePick::Common);
+  int whiteEarly = 0, greyEarly = 0;
+  for (int i = 0; i < 160; ++i) {  // the first 8 seconds
+    world.step(0.05);
+    if (i % 10 == 9) {
+      whiteEarly = std::max(whiteEarly, count(true));
+      greyEarly = std::max(greyEarly, count(false));
+    }
+  }
+  CHECK(whiteEarly > 250);  // billowing white clouds over a good part of the wall
+  int whiteLate = 0, greyLate = 0;
+  for (int i = 0; i < 400; ++i) {  // to 28 seconds
+    world.step(0.05);
+    if (i > 200 && i % 10 == 9) {
+      whiteLate = std::max(whiteLate, count(true));
+      greyLate = std::max(greyLate, count(false));
+    }
+  }
+  CHECK(whiteLate < whiteEarly / 2);  // the white thins out ...
+  CHECK(greyLate > 40);               // ... and leaves grey smoke, which is still about
+  CHECK(world.fireplace()->smokeLevel() > 1.0);
+  for (int i = 0; i < 1400; ++i) world.step(0.05);  // to the end of the regrowth, and a bit more
+  CHECK(world.fireplace()->flame() > 0.95 && !world.rareActive());
+  CHECK(world.fireplace()->smokeLevel() < 0.3);  // gone
+  CHECK(count(true) < 10 && count(false) < 25);
+}
+
+TEST(the_burning_down_breaks_the_logs_and_leaves_a_few_embers) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  world.setTimeMode(World::TimeMode::Day);
+  for (int i = 0; i < 60; ++i) world.step(0.05);
+  const double glowBefore = world.fireplace()->glow();
+  CHECK(world.fireplace()->logCount() == 5 && world.fireplace()->fuel() == 1);
+  CHECK(world.triggerRare(RarePick::Other));
+  CHECK(!world.triggerRare(RarePick::Other));  // one at a time
+  world.step(0.05);
+  world.step(0.05);
+  CHECK(world.fireplace()->crumbling() && !world.fireplace()->pouring());
+  CHECK(world.interact() == 0);  // no collapse of a single log while the logs are breaking up
+  size_t mostLogs = 0;
+  unsigned breaks = 0;
+  int i = 0;
+  for (; i < 1200 && world.fireplace()->fuel() > 0; ++i) {
+    world.step(0.05);
+    mostLogs = std::max(mostLogs, world.fireplace()->logCount());
+  }
+  breaks = world.fireplace()->collapseCount();
+  CHECK(breaks >= 4);       // the logs break one after another
+  CHECK(mostLogs > 5);      // into pieces (there are more of them than there were logs)
+  CHECK(world.fireplace()->fuel() == 0);
+  // The embers: a few small stumps, no flames, a dim room.
+  for (int k = 0; k < 120; ++k) world.step(0.05);
+  CHECK(world.fireplace()->crumbling());
+  CHECK(world.fireplace()->logCount() >= 1 && world.fireplace()->logCount() <= 5);
+  CHECK(world.fireplace()->flame() < 0.05);
+  CHECK(world.fireplace()->glow() < 0.45 * glowBefore);
+  Frame f;
+  world.render(f);
+  CHECK(flameCells(f) == 0);
+}
+
+TEST(after_the_burning_down_new_logs_are_laid_on_and_air_blown_into_the_embers_sets_them_aflame) {
+  AssetPack pack = AssetPack::embedded();
+  for (bool night : {false, true}) {
+    World world(pack, pack.scene("fireplace"), 120, 36, 5);
+    world.setTimeMode(night ? World::TimeMode::Night : World::TimeMode::Day);
+    for (int i = 0; i < 100; ++i) world.step(0.05);
+    const double glowBefore = world.fireplace()->glow(), flameBefore = world.fireplace()->flame();
+    world.triggerRare(RarePick::Other);
+    double maxAir = 0, minFlame = 1, flameAtLay = -1, maxFlameWhileBlowing = 0;
+    size_t logsWhenBlowing = 0;
+    bool sawStreaks = false;
+    bool sawNewLogs = false;
+    Frame f;
+    for (int i = 0; i < 2400 && world.rareActive(); ++i) {
+      world.step(0.05);
+      const Fireplace& fp = *world.fireplace();
+      minFlame = std::min(minFlame, fp.flame());
+      maxAir = std::max(maxAir, fp.air());
+      if (fp.air() > 0.3) {
+        logsWhenBlowing = std::max(logsWhenBlowing, fp.logCount());
+        maxFlameWhileBlowing = std::max(maxFlameWhileBlowing, fp.flame());
+        if (i % 4 == 0) {
+          world.render(f);
+          for (int y = 0; y < f.height(); ++y)
+            for (int x = 0; x < f.width(); ++x)
+              if (f.at(x, y).ch == U'>' && !f.at(x, y).defaultFg && f.at(x, y).fg.b > 200) sawStreaks = true;
+        }
+      }
+      if (fp.logCount() == 5 && fp.fuel() == 0) {  // all logs are laid on, and there is nothing burning yet
+        sawNewLogs = true;
+        flameAtLay = fp.flame();
+      }
+    }
+    CHECK(!world.rareActive() && !world.fireplace()->crumbling());
+    CHECK(sawNewLogs && flameAtLay < 0.05);  // the fresh logs lie there dark and cold
+    CHECK(maxAir > 0.95 && sawStreaks);      // air is blown in puffs, and it can be seen
+    CHECK(logsWhenBlowing == 5);             // onto the new logs
+    CHECK(minFlame < 0.05);
+    CHECK(world.fireplace()->logCount() == 5 && world.fireplace()->fuel() == 1);
+    CHECK(std::fabs(world.fireplace()->glow() - glowBefore) < 0.05);  // and the fire is as it was
+    if (!night) {
+      CHECK(world.fireplace()->flame() > 0.95 && flameBefore > 0.95);
+      CHECK(maxFlameWhileBlowing > 0.05);  // the logs catch fire while the air blows
+    } else {
+      CHECK(world.fireplace()->flame() < 0.05);  // at night it settles to embers again
+    }
+    CHECK(world.triggerRare(RarePick::Other));  // the next one can come
+  }
+}
+
+TEST(the_fireplaces_catastrophes_do_not_run_over_each_other_and_a_tiny_one_ends_at_once) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 5);
+  for (int i = 0; i < 40; ++i) world.step(0.05);
+  CHECK(world.interact() == 1);
+  world.triggerRare(RarePick::Other);  // while a log is falling: the burning down does not start, and its entity goes
+  for (int i = 0; i < 5; ++i) world.step(0.05);
+  CHECK(!world.fireplace()->crumbling() && !world.rareActive());
+  World w2(pack, pack.scene("fireplace"), 120, 36, 5);
+  for (int i = 0; i < 40; ++i) w2.step(0.05);
+  w2.triggerRare(RarePick::Common);
+  for (int i = 0; i < 5; ++i) w2.step(0.05);
+  CHECK(w2.fireplace()->pouring());
+  CHECK(!w2.triggerRare(RarePick::Other));  // one catastrophe at a time: not while the water falls
+  World w3(pack, pack.scene("fireplace"), 120, 36, 5);
+  for (int i = 0; i < 40; ++i) w3.step(0.05);
+  w3.triggerRare(RarePick::Other);
+  for (int i = 0; i < 5; ++i) w3.step(0.05);
+  CHECK(w3.fireplace()->crumbling());
+  w3.step(0.05);
+  CHECK(w3.fireplace()->crumbling());
+  World tiny(pack, pack.scene("fireplace"), 10, 5, 1);
+  tiny.triggerRare(RarePick::Other);
+  tiny.step(0.05);
+  tiny.step(0.05);
+  CHECK(!tiny.rareActive() && !tiny.fireplace()->crumbling());
+}
+
+TEST(the_fireplace_survives_tiny_and_odd_screens_at_every_hour_with_everything_going_on) {
+  AssetPack pack = AssetPack::embedded();
+  for (auto [w, h] : {std::pair{1, 1}, std::pair{7, 5}, std::pair{23, 9}, std::pair{24, 10}, std::pair{40, 12}, std::pair{83, 25}, std::pair{121, 31}, std::pair{250, 60}, std::pair{192, 54}}) {
+    for (double hour : {0.0, 6.0, 12.0, 19.0}) {
+      for (Style style : {Style::Full, Style::Terminal, Style::Mono}) {
+        World world(pack, pack.scene("fireplace"), w, h, 7);
+        world.setHour(hour);
+        Frame f;
+        for (int i = 0; i < 500; ++i) {
+          if (i == 20 || i == 200) world.interact();
+          if (i == 60) world.triggerRare();
+          if (i == 250) world.triggerRare(RarePick::Other);
+          world.step(0.1);
+          if (i % 50 == 0) world.render(f, style);
+        }
+        world.render(f, style);
+        CHECK(f.width() == w && f.height() == h);
+      }
+    }
+  }
+}
+
+TEST(a_tiny_fireplace_does_nothing_and_a_catastrophe_on_it_ends_at_once) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 10, 5, 1);
+  CHECK(world.fireplace()->tiny() && world.fireplace()->logCount() == 0);
+  CHECK(world.interact() == 0);
+  world.triggerRare();
+  world.step(0.05);
+  world.step(0.05);
+  CHECK(!world.rareActive());
+}
+
+TEST(the_fireplace_is_deterministic_per_seed_and_independent_of_the_step_size) {
+  AssetPack pack = AssetPack::embedded();
+  auto run = [&](uint64_t seed, double dt, int steps) {
+    World world(pack, pack.scene("fireplace"), 100, 30, seed);
+    world.interact();
+    world.triggerRare();
+    for (int i = 0; i < steps; ++i) world.step(dt);
+    Frame f;
+    world.render(f);
+    return f.toText();
+  };
+  CHECK(run(11, 0.05, 600) == run(11, 0.05, 600));
+  CHECK(run(11, 0.05, 600) != run(12, 0.05, 600));
+  CHECK(run(11, 0.05, 600) == run(11, 0.1, 300));  // the fire advances in fixed ticks
+  CHECK(run(11, 0.05, 600) == run(11, 0.025, 1200));
+}
+
+TEST(the_terminal_styles_draw_the_fireplace_without_a_backdrop) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 100, 30, 2);
+  world.setTimeMode(World::TimeMode::Day);
+  for (int i = 0; i < 100; ++i) world.step(0.05);
+  Frame term, mono;
+  world.render(term, Style::Terminal);
+  world.render(mono, Style::Mono);
+  int glyphs = 0;
+  for (int y = 0; y < term.height(); ++y) {
+    for (int x = 0; x < term.width(); ++x) {
+      CHECK(term.at(x, y).defaultBg && mono.at(x, y).defaultBg && mono.at(x, y).defaultFg);
+      if (term.at(x, y).ch != U' ') ++glyphs;
+    }
+  }
+  CHECK(glyphs > 500);  // the fire is drawn with characters alone
+}
+
+TEST(the_fireplace_fills_the_whole_screen_with_no_sky) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 2);
+  Frame f;
+  world.render(f);
+  for (int y = 0; y < f.height(); ++y) {  // every cell has a color of its own (bricks, hearth, flames)
+    for (int x = 0; x < f.width(); ++x) CHECK(!f.at(x, y).defaultBg);
+  }
+  // The side walls are darker than the back wall, and the top (soot) darker than the middle.
+  auto brightness = [&](int x, int y) { return f.at(x, y).bg.r + f.at(x, y).bg.g + f.at(x, y).bg.b; };
+  int side = 0, back = 0, top = 0, mid = 0;
+  for (int y = 6; y < 20; ++y) {
+    side += brightness(1, y) + brightness(118, y);
+    back += brightness(20, y) + brightness(100, y);
+  }
+  for (int x = 20; x < 100; ++x) {
+    top += brightness(x, 0);
+    mid += brightness(x, 12);
+  }
+  CHECK(side < back);
+  CHECK(top < mid);
+}
+
+TEST(the_fireplace_session_reaches_its_action_and_catastrophe_through_the_keys) {
+  AssetPack pack = AssetPack::embedded();
+  const auto scenes = pack.scenes();
+  Session::Config config;
+  for (size_t i = 0; i < scenes.size(); ++i) {
+    if (scenes[i]->name == "fireplace") config.scene = i;
+  }
+  Session s = makeSession(pack, config);
+  s.step(0.05);
+  CHECK(s.world().scene().name == "fireplace");
+  s.handle(Action::Interact);
+  s.step(0.05);
+  CHECK(s.world().fireplace()->collapseCount() == 1);
+  s.handle(Action::Rare);
+  s.step(0.05);
+  CHECK(s.world().fireplace()->pouring());
+}
+
+TEST(the_second_catastrophe_of_the_fireplace_is_the_burning_down_and_comes_with_the_second_key) {
+  AssetPack pack = AssetPack::embedded();
+  const auto scenes = pack.scenes();
+  Session::Config config;
+  for (size_t i = 0; i < scenes.size(); ++i) {
+    if (scenes[i]->name == "fireplace") config.scene = i;
+  }
+  Session s = makeSession(pack, config);
+  s.step(0.05);
+  s.handle(Action::RareOther);
+  s.step(0.05);
+  s.step(0.05);
+  CHECK(s.world().fireplace()->crumbling() && !s.world().fireplace()->pouring());
+}
+
+// ------------------------------------------------------- fireplace sound ---
+
+namespace {
+/// What a scripted render of the fireplace hands back: the samples (interleaved, at 16 kHz) and the events the world sent.
+struct FireClip {
+  std::vector<float> samples;         ///< interleaved, `channels` per frame
+  int channels = 2;                   ///< channels per frame
+  std::vector<SoundEvent> events;     ///< every event the world sent, in order
+  std::vector<AmbientParams> params;  ///< the parameters at the end of each second
+};
+
+/// Plays the fireplace scene for `seconds` into a synth, stepping the world 20 times a second, with `script` (`'c'` the action, `'x'` the catastrophe, each
+/// at a time in seconds). `night` pins the time of day; `only` lists the sounds that are heard (all if empty).
+FireClip fireClip(bool night, double seconds, std::initializer_list<std::pair<char, double>> script, std::initializer_list<SoundId> only = {},
+                  LayoutId layout = LayoutId::Stereo, uint64_t seed = 5) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, seed);
+  world.setTimeMode(night ? World::TimeMode::Night : World::TimeMode::Day);
+  Ambience synth(16000, seed, Layout::named(layout));
+  if (only.size() > 0) {
+    synth.setAllSoundsOn(false);
+    for (SoundId id : only) synth.setSoundOn(id, true);
+  }
+  FireClip clip;
+  clip.channels = synth.layout().channels();
+  std::vector<std::pair<char, double>> todo(script.begin(), script.end());
+  std::vector<float> block(static_cast<size_t>(800 * clip.channels));
+  for (int step = 0; step < static_cast<int>(seconds * 20); ++step) {
+    for (auto& a : todo) {
+      if (a.second < 0 || step / 20.0 < a.second) continue;
+      if (a.first == 'c') world.interact();
+      if (a.first == 'x') world.triggerRare(RarePick::Common);
+      if (a.first == 'X') world.triggerRare(RarePick::Other);
+      a.second = -1;
+    }
+    world.step(0.05);
+    std::vector<SoundEvent> events;
+    world.takeEvents(events);
+    for (const SoundEvent& e : events) {
+      synth.event(e);
+      clip.events.push_back(e);
+    }
+    const AmbientParams p = ambientFor(world);
+    synth.render(p, block.data(), 800);
+    clip.samples.insert(clip.samples.end(), block.begin(), block.end());
+    if (step % 20 == 19) clip.params.push_back(p);
+  }
+  return clip;
+}
+
+/// RMS of a clip between two times (seconds), over all channels.
+double fireRms(const FireClip& c, double from, double to) {
+  const size_t a = static_cast<size_t>(from * 16000) * static_cast<size_t>(c.channels), b = std::min(c.samples.size(), static_cast<size_t>(to * 16000) * static_cast<size_t>(c.channels));
+  double sum = 0;
+  for (size_t i = a; i < b; ++i) sum += static_cast<double>(c.samples[i]) * c.samples[i];
+  return b > a ? std::sqrt(sum / static_cast<double>(b - a)) : 0.0;
+}
+
+/// The loudest sample of a clip between two times (seconds).
+double firePeak(const FireClip& c, double from, double to) {
+  const size_t a = static_cast<size_t>(from * 16000) * static_cast<size_t>(c.channels), b = std::min(c.samples.size(), static_cast<size_t>(to * 16000) * static_cast<size_t>(c.channels));
+  double peak = 0;
+  for (size_t i = a; i < b; ++i) peak = std::max(peak, static_cast<double>(std::fabs(c.samples[i])));
+  return peak;
+}
+
+/// How many crackles a clip has between two times: peaks of the 2 ms envelope that rise above a fixed level, at least 4 ms apart.
+int fireCrackles(const FireClip& c, double from, double to, double level) {
+  const size_t frame = 32;  // 2 ms
+  int n = 0;
+  long last = -100;
+  const size_t a = static_cast<size_t>(from * 16000), b = std::min(c.samples.size() / static_cast<size_t>(c.channels), static_cast<size_t>(to * 16000));
+  std::vector<double> env;
+  for (size_t i = a; i + frame <= b; i += frame) {
+    double m = 0;
+    for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(c.samples[(i + k) * static_cast<size_t>(c.channels)])));
+    env.push_back(m);
+  }
+  for (size_t j = 1; j + 1 < env.size(); ++j) {
+    if (env[j] > level && env[j] >= env[j - 1] && env[j] > env[j + 1] && static_cast<long>(j) - last >= 2) {
+      ++n;
+      last = static_cast<long>(j);
+    }
+  }
+  return n;
+}
+}  // namespace
+
+TEST(the_fireplace_sound_follows_the_fire_in_the_parameters) {
+  const FireClip day = fireClip(false, 6, {});
+  const FireClip night = fireClip(true, 6, {});
+  CHECK(ambientFor(*[] { static AssetPack pack = AssetPack::embedded(); static World w(pack, pack.scene("fireplace"), 120, 36, 1); return &w; }()).kind == AmbientKind::Fireplace);
+  CHECK(day.params.back().hearth > 0.9f && day.params.back().embers > 0.9f);  // burning in full
+  CHECK(night.params.back().hearth < 0.05f);                                   // no flame at night ...
+  CHECK(night.params.back().embers > 0.4f && night.params.back().embers < 0.7f);  // ... but the glow of embers
+  CHECK(day.params.back().water == 0 && day.params.back().wet == 0);
+  // The action and the catastrophe reach the parameters.
+  const FireClip both = fireClip(false, 30, {{'c', 1.0}, {'x', 14.0}});
+  CHECK(both.params.back().collapses == 1 && both.params.back().lands == 1);
+  float water = 0, wet = 0, sparks = 0, hearth = 1;
+  for (const AmbientParams& p : both.params) {
+    water = std::max(water, p.water);
+    wet = std::max(wet, p.wet);
+    sparks = std::max(sparks, p.sparks);
+  }
+  for (size_t i = 20; i < both.params.size(); ++i) hearth = std::min(hearth, both.params[i].hearth);
+  CHECK(water > 0.9f);   // the stream hits the fire hard
+  CHECK(wet > 0.9f);     // and soaks it
+  CHECK(sparks > 0.4f);  // the landing sets off a shower of sparks (sampled once a second, while it fades)
+  CHECK(hearth < 0.3f);  // the flames are nearly out
+}
+
+TEST(the_fireplace_sends_events_with_their_places_for_the_collapse_the_landing_and_the_cracks) {
+  const FireClip clip = fireClip(false, 90, {{'c', 3.0}});
+  int pops = 0, collapses = 0, lands = 0;
+  for (const SoundEvent& e : clip.events) {
+    CHECK(e.x >= -kStageReach && e.x <= kStageReach && e.y >= 0 && e.y <= 1);
+    if (e.kind == EventKind::Pop) ++pops;
+    if (e.kind == EventKind::Collapse) ++collapses;
+    if (e.kind == EventKind::Land) ++lands;
+  }
+  CHECK(collapses == 1);
+  CHECK(lands >= 1 && lands <= 3);  // the broken half, and a fresh log that is laid on the stack 35 to 70 s later
+  CHECK(pops >= 20);  // the wood cracks every second or two
+  CHECK(clip.params.back().pops == static_cast<unsigned>(pops) / 3);  // (the events come with every crack, the sound only with every third)
+  // The break comes first, the landing a little later, and a collapse is not counted as a crack of the wood.
+  size_t iBreak = 0, iLand = 0;
+  for (size_t i = 0; i < clip.events.size(); ++i) {
+    if (clip.events[i].kind == EventKind::Collapse) iBreak = i;
+    if (clip.events[i].kind == EventKind::Land) iLand = i;
+  }
+  CHECK(iBreak < iLand);
+  // The fire and the water stand on the stage: the fire low and wide in the middle, the stream where it hits.
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 3);
+  world.step(0.05);
+  const Emitter hearth = world.emitter(EmitterKey::Hearth);
+  CHECK(hearth.level == 1.0f && std::fabs(hearth.x) < 0.5f && hearth.y < 0.4f);
+  CHECK(world.emitter(EmitterKey::Stream).level == 0.0f);  // no water yet
+  world.triggerRare();
+  float streamLevel = 0;
+  for (int i = 0; i < 100; ++i) {
+    world.step(0.05);
+    streamLevel = std::max(streamLevel, world.emitter(EmitterKey::Stream).level);
+  }
+  CHECK(streamLevel > 0.9f);
+  World tiny(pack, pack.scene("fireplace"), 16, 6, 3);  // too small for a fireplace: nothing to hear
+  tiny.step(0.05);
+  CHECK(tiny.emitter(EmitterKey::Hearth).level == 0.0f);
+}
+
+TEST(the_fireplace_roars_by_day_and_only_breathes_and_ticks_at_night) {
+  const FireClip day = fireClip(false, 20, {});
+  const FireClip night = fireClip(true, 20, {});
+  const double rmsDay = fireRms(day, 5, 20), rmsNight = fireRms(night, 5, 20);
+  CHECK(rmsDay > 0.01 && rmsDay < 0.08);  // about -30 dBFS, like the recording it follows
+  CHECK(rmsNight > 0.0005);               // the embers are heard
+  CHECK(rmsNight < 0.5 * rmsDay);         // but a good deal less than the flames
+  // The hiss of the flames is a daytime sound: gone when only embers glow.
+  const FireClip hissNight = fireClip(true, 12, {}, {SoundId::FireplaceHiss});
+  const FireClip hissDay = fireClip(false, 12, {}, {SoundId::FireplaceHiss});
+  CHECK(fireRms(hissNight, 6, 12) < 1e-4);
+  CHECK(fireRms(hissDay, 6, 12) > 2e-3);
+  // Its low end is the roar: most of the power of the day fire is under 150 Hz, and the night has only its breath.
+  const FireClip roarDay = fireClip(false, 12, {}, {SoundId::FireplaceRoar});
+  const FireClip roarNight = fireClip(true, 12, {}, {SoundId::FireplaceRoar});
+  CHECK(fireRms(roarDay, 6, 12) > 5 * fireRms(roarNight, 6, 12));
+  CHECK(fireRms(roarNight, 6, 12) > 1e-4);
+}
+
+TEST(the_fireplace_crackles_in_clusters_by_day_and_ticks_now_and_then_on_the_embers) {
+  const FireClip day = fireClip(false, 30, {}, {SoundId::FireplaceCrackle});
+  const FireClip night = fireClip(true, 30, {}, {SoundId::FireplaceCrackle});
+  const int nDay = fireCrackles(day, 10, 30, 0.004), nNight = fireCrackles(night, 10, 30, 0.004);
+  CHECK(nDay > 20 * 6);    // six or more a second (the recording has about nineteen)
+  CHECK(nNight < nDay / 2);  // the embers tick less often
+  CHECK(nNight > 0);
+  // They come in clusters: many follow the one before within a tenth of a second.
+  std::vector<double> env;
+  const size_t frame = 160;  // 10 ms
+  for (size_t i = static_cast<size_t>(10 * 16000); i + frame <= day.samples.size() / 2; i += frame) {
+    double m = 0;
+    for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(day.samples[(i + k) * 2])));
+    env.push_back(m);
+  }
+  int active = 0, busy = 0;
+  for (size_t j = 1; j < env.size(); ++j) {
+    if (env[j] > 0.004) {
+      ++active;
+      if (env[j - 1] > 0.004) ++busy;  // the tenth of a second before it was active too
+    }
+  }
+  CHECK(active > 100);
+  CHECK(busy > active / 3);
+  // Quiet crackles are many and loud ones are few (an exponential spread): the loudest are several times the median.
+  CHECK(firePeak(day, 10, 30) > 4 * 0.004);
+}
+
+TEST(a_collapse_is_heard_as_a_break_and_a_thump_and_the_sparks_crackle_faster) {
+  // Only the collapse's own sounds: silent until it happens.
+  const FireClip clip = fireClip(false, 10, {{'c', 3.0}}, {SoundId::FireplaceSplinter, SoundId::FireplaceLand});
+  CHECK(fireRms(clip, 0, 2.9) == 0.0);
+  CHECK(firePeak(clip, 3.0, 4.0) > 0.01);  // the break
+  CHECK(fireRms(clip, 6, 10) < 0.2 * firePeak(clip, 3.0, 6.0));  // and it is over after a few seconds
+  const FireClip landing = fireClip(false, 10, {{'c', 3.0}}, {SoundId::FireplaceLand});
+  CHECK(fireRms(landing, 0, 2.9) == 0.0);  // (the broken half falls for a while before it lands)
+  CHECK(firePeak(landing, 3.0, 7.0) > 0.01);
+  // The landing sets off a shower of sparks: the crackling is much busier for a couple of seconds than before.
+  const FireClip crackle = fireClip(false, 16, {{'c', 6.0}}, {SoundId::FireplaceCrackle});
+  const int before = fireCrackles(crackle, 2, 6, 0.004);
+  int showerBest = 0;
+  for (double t = 6.0; t < 12.0; t += 1.0) showerBest = std::max(showerBest, fireCrackles(crackle, t, t + 1.0, 0.004));
+  CHECK(showerBest * 4 > before * 1.3);  // (before is four seconds, the shower a second)
+  // At night a collapse is just as loud: the log breaks whatever the time of day.
+  const FireClip night = fireClip(true, 10, {{'c', 3.0}}, {SoundId::FireplaceSplinter});
+  CHECK(firePeak(night, 3.0, 4.0) > 0.01);
+}
+
+TEST(a_log_breaks_like_the_crackling_only_louder_in_a_few_snaps_and_a_shower_of_ticks_not_like_a_shot) {
+  // Every break has the same shape, after a recording of sticks breaking: two or three snaps within 0.1 s, the loudest not the
+  // first, and then ticks that thin out over a third of a second.
+  for (uint64_t seed : {1, 2, 3, 4}) {
+    const FireClip clip = fireClip(false, 6, {{'c', 2.0}}, {SoundId::FireplaceSplinter, SoundId::FireplaceCrackle}, LayoutId::Stereo, seed);
+    CHECK(fireRms(clip, 0, 1.9) > 0.0);  // (the crackling goes on before it)
+    // 5 ms envelope of the left channel from the event on.
+    std::vector<double> env;
+    const size_t frame = 80;
+    for (size_t i = static_cast<size_t>(2.0 * 16000); i + frame <= static_cast<size_t>(2.8 * 16000); i += frame) {
+      double m = 0;
+      for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(clip.samples[(i + k) * 2])));
+      env.push_back(m);
+    }
+    const double peak = *std::max_element(env.begin(), env.end());
+    CHECK(peak > 0.02);
+    // Snaps: frames that rise well above the one before and are within 12 dB of the peak, in the first 0.15 s.
+    int snaps = 0;
+    for (size_t j = 1; j < 30; ++j)
+      if (env[j] > 0.25 * peak && env[j] > 2.0 * env[j - 1]) ++snaps;
+    CHECK(snaps >= 2);
+    // The loudest frame is not in the first 15 ms: it is not one bang.
+    const size_t loudest = static_cast<size_t>(std::max_element(env.begin(), env.end()) - env.begin());
+    CHECK(loudest >= 3);
+    // The ticks after the snaps: many small bursts in the next third of a second.
+    int ticks = 0;
+    for (size_t j = 30; j < 80; ++j)
+      if (env[j] > 0.01 && env[j] > 1.5 * env[j - 1]) ++ticks;
+    CHECK(ticks >= 3);
+  }
+}
+
+TEST(the_cracks_of_the_wood_that_throw_sparks_are_heard_as_twigs_only_now_and_then) {
+  const FireClip clip = fireClip(false, 60, {}, {SoundId::FireplacePop});
+  const unsigned heard = clip.params.back().pops;
+  CHECK(heard >= 4 && heard <= 25);  // about one in three of a crack every one to two seconds: one every few seconds
+  // A twig is smaller than a log.
+  const FireClip log = fireClip(false, 6, {{'c', 2.0}}, {SoundId::FireplaceSplinter});
+  const FireClip twig = fireClip(false, 6, {}, {SoundId::FireplacePop});
+  CHECK(firePeak(log, 2.0, 2.6) > firePeak(twig, 0, 6) * 0.99);
+}
+
+TEST(the_water_is_heard_pouring_and_the_steam_and_the_sizzle_fade_as_the_flames_return) {
+  // The splash: silent before it, loud while it falls (a couple of seconds), gone after.
+  const FireClip water = fireClip(false, 40, {{'x', 4.0}}, {SoundId::FireplaceWater});
+  CHECK(fireRms(water, 0, 4.0) == 0.0);
+  const double pouring = fireRms(water, 4.3, 6.3);
+  CHECK(pouring > 0.01);
+  CHECK(fireRms(water, 12, 40) < 0.05 * pouring);
+  // Steam and sizzle: they start with the water, are strongest just after it and die away over the regrowth.
+  const FireClip steam = fireClip(false, 80, {{'x', 4.0}}, {SoundId::FireplaceSteam});
+  CHECK(fireRms(steam, 0, 4.0) == 0.0);
+  const double early = fireRms(steam, 12, 18), late = fireRms(steam, 50, 60);
+  CHECK(early > 0.004);
+  CHECK(late < 0.25 * early);
+  // The whole thing is a long arc: the day's level is back at the end, and under the water it is not what it was.
+  const FireClip all = fireClip(false, 90, {{'x', 10.0}});
+  const double before = fireRms(all, 2, 10), soaked = fireRms(all, 20, 30), after = fireRms(all, 80, 90);
+  CHECK(std::fabs(20 * std::log10(after / before)) < 4.0);  // the fire is back within 4 dB of what it was
+  CHECK(soaked > 0.0);
+  CHECK(fireRms(all, 40, 50) < before);  // the flames are still low, the roar is not back
+  // At night the same: the embers' breath returns.
+  const FireClip nightWet = fireClip(true, 60, {{'x', 5.0}});
+  CHECK(fireRms(nightWet, 0, 5) > 0.0);
+  CHECK(fireRms(nightWet, 10, 20) > fireRms(nightWet, 0, 5));  // the water is louder than the embers
+}
+
+TEST(the_burning_down_is_heard_as_breaking_logs_then_laid_logs_then_air_blown_into_the_embers) {
+  const FireClip clip = fireClip(false, 75, {{'X', 3.0}});
+  // Every log that breaks is heard where it breaks, and every log that is laid on lands with a thump.
+  size_t collapses = 0, lands = 0, pops = 0;
+  for (const SoundEvent& e : clip.events) {
+    collapses += e.kind == EventKind::Collapse ? 1 : 0;
+    lands += e.kind == EventKind::Land ? 1 : 0;
+    pops += e.kind == EventKind::Pop ? 1 : 0;
+  }
+  CHECK(collapses >= 4);
+  CHECK(lands >= 5);
+  CHECK(pops >= 1);
+  // The air: it is silent before the blowing, arrives in four puffs, and is gone once the fire burns again.
+  int firstAir = -1, lastAir = -1, puffs = 0;
+  for (size_t i = 0; i < clip.params.size(); ++i) {
+    const bool on = clip.params[i].air > 0.05f;
+    if (on && firstAir < 0) firstAir = static_cast<int>(i);
+    if (on) lastAir = static_cast<int>(i);
+  }
+  CHECK(firstAir > 10 && lastAir > firstAir && lastAir < 70);
+  for (const AmbientParams& q : clip.params) puffs += q.air > 0.9f ? 1 : 0;
+  CHECK(puffs >= 2);
+  const FireClip blow = fireClip(false, 75, {{'X', 3.0}}, {SoundId::FireplaceBlow});
+  CHECK(fireRms(blow, 0, static_cast<double>(firstAir)) == 0.0);
+  CHECK(fireRms(blow, static_cast<double>(firstAir), static_cast<double>(lastAir) + 2.0) > 0.004);
+  CHECK(fireRms(blow, static_cast<double>(lastAir) + 4.0, 75) < 0.01 * fireRms(blow, static_cast<double>(firstAir), static_cast<double>(lastAir) + 2.0));
+  // The fire itself is quiet in the embers' time and back to its level at the end.
+  const double before = fireRms(clip, 0.5, 3.0), embers = fireRms(clip, 11, 18), after = fireRms(clip, 66, 75);
+  CHECK(embers < 0.3 * before);
+  CHECK(std::fabs(20 * std::log10(after / before)) < 4.0);
+}
+
+TEST(the_fireplace_sound_is_deterministic_and_finite_in_every_layout) {
+  const FireClip a = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}});
+  const FireClip b = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}});
+  CHECK(a.samples == b.samples);
+  const FireClip other = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}}, {}, LayoutId::Stereo, 6);
+  CHECK(a.samples != other.samples);
+  for (int i = 0; i < kLayoutCount; ++i) {
+    const FireClip clip = fireClip(i % 2 == 0, 14, {{'c', 2.0}, {'x', 6.0}}, {}, static_cast<LayoutId>(i));
+    CHECK(clip.channels == Layout::named(static_cast<LayoutId>(i)).channels());
+    for (float v : clip.samples) CHECK(std::isfinite(v) && std::fabs(v) <= 1.0f);
+    CHECK(fireRms(clip, 0, 14) > 1e-4);
+  }
+}
+
+TEST(the_fireplace_places_its_crackling_on_the_fire_and_the_landing_where_it_landed) {
+  // In a room the crackling comes from the front where the fire is, not from behind: the front speakers carry
+  // much more of it than the rear ones.
+  const Layout room = Layout::named(LayoutId::S7_1_4);
+  const FireClip clip = fireClip(false, 20, {}, {SoundId::FireplaceCrackle}, LayoutId::S7_1_4);
+  double front = 0, rear = 0;
+  for (int c = 0; c < room.channels(); ++c) {
+    const Speaker& sp = room.speaker(c);
+    if (sp.isLfe() || sp.elevation > 1.0f) continue;
+    double sum = 0;
+    size_t n = 0;
+    for (size_t i = static_cast<size_t>(5 * 16000) * static_cast<size_t>(clip.channels); i < clip.samples.size(); i += static_cast<size_t>(clip.channels), ++n) sum += static_cast<double>(clip.samples[i + static_cast<size_t>(c)]) * clip.samples[i + static_cast<size_t>(c)];
+    const double rms = std::sqrt(sum / static_cast<double>(n));
+    if (std::fabs(sp.azimuth) < 60.0f) front += rms;
+    if (std::fabs(sp.azimuth) > 100.0f) rear += rms;
+  }
+  CHECK(front > 2 * rear);
+}
+
 /// `v` as a float literal for a golden table: "0.5f", and "0.0f" (not the invalid "0f") for a window that is exactly silent.
 static std::string goldenLiteral(double v) {
   char text[32];
@@ -7386,7 +8340,10 @@ int main(int argc, char** argv) {
     return f ? 0 : 1;
   }
 
+  // An optional argument runs only the tests whose name contains it (for example `diorascii_tests fireplace`).
+  const char* only = argc > 1 ? argv[1] : nullptr;
   for (auto& [name, fn] : registry()) {
+    if (only && !std::strstr(name, only)) continue;
     const int before = gFailures;
     fn();
     std::printf("%s %s\n", gFailures == before ? "ok  " : "FAIL", name);

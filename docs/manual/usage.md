@@ -76,7 +76,7 @@ is `terminal`, because the console cannot show the backdrops.
 ## Time of day
 
 The aquarium, the forest, the desert and the mountains have a day and night cycle, and the moon has a lunar day with
-an earthrise. A full day takes four minutes. In the [user mode](#cycle-mode-and-user-mode) press `t` (or use the menu) to choose (in the cycle mode the clock always runs):
+an earthrise. In the fireplace the time of day decides how the fire burns: in full by day, as embers at night. A full day takes four minutes. In the [user mode](#cycle-mode-and-user-mode) press `t` (or use the menu) to choose (in the cycle mode the clock always runs):
 
 | Setting | Meaning |
 |---|---|
@@ -138,7 +138,7 @@ checked by measuring what plays on every channel.
 
 | Option | Meaning |
 |---|---|
-| `--scene NAME` | start in this scene: `aquarium`, `forest`, `desert`, `mountains`, `city`, `moon` (`--list-scenes` prints them) |
+| `--scene NAME` | start in this scene: `aquarium`, `forest`, `desert`, `mountains`, `city`, `moon`, `fireplace` (`--list-scenes` prints them) |
 | `--style NAME` | `full` (default), `terminal` or `mono` |
 | `--user` | start in the user mode instead of the cycle mode (see [above](#cycle-mode-and-user-mode)) |
 | `--hour H` | start at this time of day, 0 to 24 |

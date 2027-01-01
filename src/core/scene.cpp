@@ -134,6 +134,7 @@ std::shared_ptr<const SceneDef> SceneDef::parse(std::string_view text, std::stri
   sc->dayNight = p.str("day-night", "no") == "yes";
   sc->airless = p.str("airless", "no") == "yes";
   sc->city = p.str("city", "no") == "yes";
+  sc->fireplace = p.str("fireplace", "no") == "yes";
   sc->avenues = std::clamp(static_cast<int>(p.num("avenues", 0)), 0, 6);
   sc->skyline = p.range("skyline", sc->skyline);
   sc->dayLength = std::max(p.num("day-length", sc->dayLength), 1.0);
@@ -144,6 +145,8 @@ std::shared_ptr<const SceneDef> SceneDef::parse(std::string_view text, std::stri
     const auto t = p.list("action");
     if (t.size() == 1 && t[0] == "none") {
       sc->action.kind = Action::Kind::None;
+    } else if (t.size() == 1 && t[0] == "collapse") {
+      sc->action.kind = Action::Kind::Collapse;
     } else if ((t.size() == 2 && (t[0] == "drop" || t[0] == "impact" || t[0] == "weather" || t[0] == "summon")) ||
                (t.size() == 3 && t[0] == "weather")) {
       sc->action.kind = t[0] == "drop"     ? Action::Kind::Drop
@@ -153,7 +156,7 @@ std::shared_ptr<const SceneDef> SceneDef::parse(std::string_view text, std::stri
       sc->action.sprite = t[1];
       if (t.size() == 3) sc->action.extra = t[2];
     } else {
-      err = "'action' must be 'none', 'drop <sprite>', 'impact <sprite>', 'summon <sprite>' or 'weather <sprite> [<funnel>]'";
+      err = "'action' must be 'none', 'collapse', 'drop <sprite>', 'impact <sprite>', 'summon <sprite>' or 'weather <sprite> [<funnel>]'";
       return nullptr;
     }
   }

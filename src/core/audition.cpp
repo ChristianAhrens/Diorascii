@@ -32,7 +32,11 @@ Needs needsOf(SoundId id) {
     case SoundId::DesertShot:
     case SoundId::MountainsSqueal:
     case SoundId::MoonAlien:
-    case SoundId::CityHorn: n.seconds = 2; break;
+    case SoundId::CityHorn:
+    case SoundId::FireplacePop: n.seconds = 2; break;
+    case SoundId::FireplaceSplinter:
+    case SoundId::FireplaceLand:
+    case SoundId::FireplaceThump: n.seconds = 3; break;
     case SoundId::DesertWormChew:
     case SoundId::CityTrainHorn: n.seconds = 3; break;
     case SoundId::CityCar:
@@ -99,6 +103,16 @@ void drive(SoundId id, const AuditionRequest& r, AmbientParams& p, std::vector<S
     case SoundId::CityFire: p.fire = level; break;
     case SoundId::CityScreech: p.menace = p.winged = level; break;
     case SoundId::CityFlames: p.menace = p.flames = level; break;
+    case SoundId::FireplaceRoar:
+    case SoundId::FireplaceCrackle: p.hearth = p.embers = level; break;
+    case SoundId::FireplaceHiss: p.hearth = level; break;
+    case SoundId::FireplaceThump: p.embers = level; break;
+    case SoundId::FireplacePop: once(p.pops); at(EventKind::Pop); break;
+    case SoundId::FireplaceSplinter: once(p.collapses); at(EventKind::Collapse); break;
+    case SoundId::FireplaceLand: once(p.lands); at(EventKind::Land); break;
+    case SoundId::FireplaceWater: p.water = level; break;
+    case SoundId::FireplaceSteam: p.wet = level; break;
+    case SoundId::FireplaceBlow: p.air = level; break;
     default: break;
   }
 }
@@ -165,7 +179,7 @@ std::optional<Audition> Audition::make(const AuditionRequest& r, std::string& er
   for (Emitter& e : p.emitters) e = Emitter{r.level, r.x, r.y, 0.0f, 0.0f};
   for (SoundId id : r.sounds) drive(id, r, p, a.events_);
   a.before_ = p;
-  a.before_.flashes = a.before_.nibbles = a.before_.impacts = a.before_.crushes = a.before_.squeals = a.before_.shots = 0;
+  a.before_.flashes = a.before_.nibbles = a.before_.impacts = a.before_.crushes = a.before_.squeals = a.before_.shots = a.before_.pops = a.before_.collapses = a.before_.lands = 0;
   a.seconds_ = r.seconds > 0 ? r.seconds : longest;
   return a;
 }

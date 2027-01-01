@@ -181,7 +181,10 @@ void Fireplace::crackle() {
     const int n = rng_.rangeInt(2, 6);
     const double top = supportTop(cx - 3, cx + 3, -1);
     throwSparks(cx, top, flame_ > 0.3 ? n : std::max(1, n / 2), 3, 7 + 7 * flame_);
+    popX_ = cx;
+    popY_ = top;
     ++pops_;
+    ++cracks_;
   }
   // Small flames flare up on the embers every now and then, and at full strength there is no need.
   if (flame_ < 0.35) {
@@ -424,6 +427,8 @@ bool Fireplace::collapse() {
   ++collapses_;
   burst_ = 1;
   throwSparks(sx, sy, 8, 2, 12);  // the crack as it breaks
+  popX_ = sx;
+  popY_ = sy;
   ++pops_;
   if (refuel_ < 0) refuel_ = rng_.range(35.0, 70.0);
   retireSmallest();
@@ -468,7 +473,10 @@ void Fireplace::fallLogs() {
       sparkStream_ = 2.2;
       burst_ = 1;
     }
+    popX_ = burstX_;
+    popY_ = burstY_;
     ++pops_;
+    ++lands_;
   }
   if (!any) breaking_ = -1;
   std::erase_if(logs_, [](const Log& l) { return l.burning && !l.stub && l.len < 3; });
@@ -602,6 +610,8 @@ void Fireplace::runCrumble() {
           whole.stub = keep;
           right.stub = keep && rng_.chance(0.5);
           const double cx = whole.x + whole.len + 0.5, cy = whole.y;
+          popX_ = cx;  // where it broke: the sound of the break comes from there
+          popY_ = cy;
           logs_.push_back(right);
           throwSparks(cx, cy, 16, 3, 14);
           for (int dx = -3; dx <= 3; ++dx) {  // a puff of ash

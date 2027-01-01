@@ -89,6 +89,24 @@ class Fireplace {
   unsigned collapseCount() const { return collapses_; }
   /// Number of cracks and pops of the wood so far (each throws a few sparks).
   unsigned popCount() const { return pops_; }
+  /// The extra flare after a collapse, 0 to 1 (the flames leap by this much, and the sound's roar swells with it).
+  double flare() const { return flare_; }
+  /// Number of broken halves that have landed on the logs below so far.
+  unsigned landCount() const { return lands_; }
+  /// Where the latest crack or pop of the wood happened and where the latest broken piece broke, in cells (for the sound).
+  double popX() const { return popX_; }
+  /// @copydoc popX
+  double popY() const { return popY_; }
+  /// Where the latest broken half landed, in cells.
+  double landX() const { return burstX_; }
+  /// @copydoc landX
+  double landY() const { return burstY_; }
+  /// Column where the splash of water hits the logs (the middle of the splash), in cells (meaningful while the water falls).
+  double streamX() const { return (splashX0_ + splashX1_) / 2.0; }
+  /// Column of the middle of the bed of coals, in cells.
+  double bedX() const { return (bedL_ + bedR_) / 2.0; }
+  /// Number of cracks of the wood by itself so far (pops without the breaking and landing of a collapse: those are collapseCount() and landCount()).
+  unsigned crackCount() const { return cracks_; }
   /// Number of logs in the stack, fallen halves included.
   size_t logCount() const { return logs_.size(); }
   /// Number of sparks in the air.
@@ -265,7 +283,9 @@ class Fireplace {
   /// Average smoke density times 100.
   double smokeLevel_ = 0;
   /// Counters for the sound and the tests.
-  unsigned collapses_ = 0, pops_ = 0;
+  unsigned collapses_ = 0, pops_ = 0, lands_ = 0, cracks_ = 0;
+  /// Where the latest pop or break happened, in cells.
+  double popX_ = 0, popY_ = 0;
 };
 
 }  // namespace dio

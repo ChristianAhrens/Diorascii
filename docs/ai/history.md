@@ -96,7 +96,7 @@ reference), at night it is embers; the action collapses part of the burning wood
 puts the fire out, leaves thick smoke and lets the flames grow back slowly (to full flames by day, to embers with small flames at night). Unlike every
 earlier scene it has no sprites: the flames are a simulated heat field in its own class (`core/fireplace.*`), which draws from its own random numbers in fixed
 ticks and is fed only the time of day by the world. The owner first named one catastrophe (a stream of water) and then, looking at it, asked for a splash two thirds as wide as the fire, clearly visible white and grey clouds that thin out and are gone when the fire is back, and a second catastrophe: the logs break apart leaving a few embers, then logs are laid on and air blown into the embers sets them aflame.
-The scene and its tests came first (this entry), the sound is the next step. The same day, in a separate change, the tvOS grid was changed to fill the
+The scene and its tests came first; the sound followed in a second change, built from the measurements of the owner's recording of a fireplace ("orientation, not a strict reference": objects where a thing happens at a place, beds where it fills the room). The same day, in a separate change, the tvOS grid was changed to fill the
 whole screen (192 by 54 cells of 10 by 20 points, no safe-area borders).
 
 ## What was not done, on purpose

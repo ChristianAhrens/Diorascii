@@ -320,7 +320,9 @@ Seeing a catastrophe in the plain-text rendering, for example the avalanche, wor
 A log fire in a brick fireplace that fills the whole screen: bricks that the fire lights, a stone hearth with a bed of coals
 and a stack of five logs, with flames that rise in tongues, sway and part, and sparks that pop off the wood. There are no
 animals; the fire is the whole scene. By day it burns in full, at night it is reduced to glowing embers with a small
-flame now and then, and the light on the walls changes with it, gradually over dusk and dawn. (In the text picture below
+flame now and then, and the light on the walls changes with it, gradually over dusk and dawn. The sound follows the
+fire: by day a low roar, the hiss of the flames and the crackling of the wood in clusters, at night only the soft ticking
+of the embers. (In the text picture below
 the solid flames are blank, because they are made of color, not characters.)
 
 <!-- dump: --scene fireplace --seed 2 --dump 200 --hour 12 --size 78x20 -->

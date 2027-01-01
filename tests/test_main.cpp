@@ -5076,10 +5076,11 @@ bool playEverything(Ambience& a, AmbientKind scene, int variant, int seconds, He
   p.rain = variant ? 1.0f : 0.0f;
   p.storm = p.whale = p.tornado = p.avalanche = p.worm = p.siren = p.wail = p.train = p.plane = 1.0f;
   p.fire = p.flames = p.winged = p.menace = p.trainBrake = p.trainHiss = 1.0f;
+  p.hearth = p.embers = p.sparks = p.water = p.wet = p.air = 1.0f;
   const int frames = 2400;  // 0.1 s at 24 kHz
   std::vector<float> buf(static_cast<size_t>(a.layout().channels()) * frames);
   for (int block = 0; block < seconds * 10; ++block) {
-    if (block % 10 == 4) { ++p.flashes; ++p.nibbles; ++p.impacts; ++p.crushes; ++p.squeals; ++p.shots; }
+    if (block % 10 == 4) { ++p.flashes; ++p.nibbles; ++p.impacts; ++p.crushes; ++p.squeals; ++p.shots; ++p.pops; ++p.collapses; ++p.lands; }
     a.render(p, buf.data(), frames);
     if (heard(buf)) return true;
   }
@@ -5093,7 +5094,7 @@ bool audible(const std::vector<float>& s) {
 }  // namespace
 
 TEST(every_sound_has_a_unique_name_that_starts_with_its_scene) {
-  const char* scenes[kAmbientKinds] = {"", "forest.", "aquarium.", "desert.", "moon.", "mountains.", "city."};
+  const char* scenes[kAmbientKinds] = {"", "forest.", "aquarium.", "desert.", "moon.", "mountains.", "city.", "fireplace."};
   for (int i = 0; i < kSoundCount; ++i) {
     const SoundInfo& s = kSoundInfos[i];
     CHECK(static_cast<int>(s.id) == i);
@@ -5299,7 +5300,7 @@ TEST(a_triggered_sound_starts_at_once_and_happens_once_whatever_the_seed) {
   // some would come again within the time played.
   const char* names[] = {"mountains.eagle", "mountains.woodpecker", "aquarium.whale", "desert.worm-bellow", "mountains.yeti-roar",
                          "city.monster-roar", "city.screech", "city.car", "city.horn", "city.train-horn", "aquarium.kraken-growl",
-                         "aquarium.sub-machinery"};
+                         "aquarium.sub-machinery", "fireplace.thump"};
   for (const char* name : names) {
     std::string error;
     const std::optional<Audition> a = Audition::make(auditionOf(name), error);
@@ -5535,6 +5536,7 @@ std::vector<float> bedRender(AmbientKind kind, const Layout& layout, float rain 
   AmbientParams p;
   p.kind = kind;
   p.rain = rain;
+  if (kind == AmbientKind::Fireplace) p.hearth = p.embers = 1.0f;  // the fire burns in full
   const int ch = layout.channels();
   std::vector<float> buf(static_cast<size_t>(ch) * rate), last;
   for (int s = 0; s < seconds; ++s) a.render(p, buf.data(), rate);
@@ -7938,6 +7940,356 @@ TEST(the_second_catastrophe_of_the_fireplace_is_the_burning_down_and_comes_with_
   s.step(0.05);
   s.step(0.05);
   CHECK(s.world().fireplace()->crumbling() && !s.world().fireplace()->pouring());
+}
+
+// ------------------------------------------------------- fireplace sound ---
+
+namespace {
+/// What a scripted render of the fireplace hands back: the samples (interleaved, at 16 kHz) and the events the world sent.
+struct FireClip {
+  std::vector<float> samples;         ///< interleaved, `channels` per frame
+  int channels = 2;                   ///< channels per frame
+  std::vector<SoundEvent> events;     ///< every event the world sent, in order
+  std::vector<AmbientParams> params;  ///< the parameters at the end of each second
+};
+
+/// Plays the fireplace scene for `seconds` into a synth, stepping the world 20 times a second, with `script` (`'c'` the action, `'x'` the catastrophe, each
+/// at a time in seconds). `night` pins the time of day; `only` lists the sounds that are heard (all if empty).
+FireClip fireClip(bool night, double seconds, std::initializer_list<std::pair<char, double>> script, std::initializer_list<SoundId> only = {},
+                  LayoutId layout = LayoutId::Stereo, uint64_t seed = 5) {
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, seed);
+  world.setTimeMode(night ? World::TimeMode::Night : World::TimeMode::Day);
+  Ambience synth(16000, seed, Layout::named(layout));
+  if (only.size() > 0) {
+    synth.setAllSoundsOn(false);
+    for (SoundId id : only) synth.setSoundOn(id, true);
+  }
+  FireClip clip;
+  clip.channels = synth.layout().channels();
+  std::vector<std::pair<char, double>> todo(script.begin(), script.end());
+  std::vector<float> block(static_cast<size_t>(800 * clip.channels));
+  for (int step = 0; step < static_cast<int>(seconds * 20); ++step) {
+    for (auto& a : todo) {
+      if (a.second < 0 || step / 20.0 < a.second) continue;
+      if (a.first == 'c') world.interact();
+      if (a.first == 'x') world.triggerRare(RarePick::Common);
+      if (a.first == 'X') world.triggerRare(RarePick::Other);
+      a.second = -1;
+    }
+    world.step(0.05);
+    std::vector<SoundEvent> events;
+    world.takeEvents(events);
+    for (const SoundEvent& e : events) {
+      synth.event(e);
+      clip.events.push_back(e);
+    }
+    const AmbientParams p = ambientFor(world);
+    synth.render(p, block.data(), 800);
+    clip.samples.insert(clip.samples.end(), block.begin(), block.end());
+    if (step % 20 == 19) clip.params.push_back(p);
+  }
+  return clip;
+}
+
+/// RMS of a clip between two times (seconds), over all channels.
+double fireRms(const FireClip& c, double from, double to) {
+  const size_t a = static_cast<size_t>(from * 16000) * static_cast<size_t>(c.channels), b = std::min(c.samples.size(), static_cast<size_t>(to * 16000) * static_cast<size_t>(c.channels));
+  double sum = 0;
+  for (size_t i = a; i < b; ++i) sum += static_cast<double>(c.samples[i]) * c.samples[i];
+  return b > a ? std::sqrt(sum / static_cast<double>(b - a)) : 0.0;
+}
+
+/// The loudest sample of a clip between two times (seconds).
+double firePeak(const FireClip& c, double from, double to) {
+  const size_t a = static_cast<size_t>(from * 16000) * static_cast<size_t>(c.channels), b = std::min(c.samples.size(), static_cast<size_t>(to * 16000) * static_cast<size_t>(c.channels));
+  double peak = 0;
+  for (size_t i = a; i < b; ++i) peak = std::max(peak, static_cast<double>(std::fabs(c.samples[i])));
+  return peak;
+}
+
+/// How many crackles a clip has between two times: peaks of the 2 ms envelope that rise above a fixed level, at least 4 ms apart.
+int fireCrackles(const FireClip& c, double from, double to, double level) {
+  const size_t frame = 32;  // 2 ms
+  int n = 0;
+  long last = -100;
+  const size_t a = static_cast<size_t>(from * 16000), b = std::min(c.samples.size() / static_cast<size_t>(c.channels), static_cast<size_t>(to * 16000));
+  std::vector<double> env;
+  for (size_t i = a; i + frame <= b; i += frame) {
+    double m = 0;
+    for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(c.samples[(i + k) * static_cast<size_t>(c.channels)])));
+    env.push_back(m);
+  }
+  for (size_t j = 1; j + 1 < env.size(); ++j) {
+    if (env[j] > level && env[j] >= env[j - 1] && env[j] > env[j + 1] && static_cast<long>(j) - last >= 2) {
+      ++n;
+      last = static_cast<long>(j);
+    }
+  }
+  return n;
+}
+}  // namespace
+
+TEST(the_fireplace_sound_follows_the_fire_in_the_parameters) {
+  const FireClip day = fireClip(false, 6, {});
+  const FireClip night = fireClip(true, 6, {});
+  CHECK(ambientFor(*[] { static AssetPack pack = AssetPack::embedded(); static World w(pack, pack.scene("fireplace"), 120, 36, 1); return &w; }()).kind == AmbientKind::Fireplace);
+  CHECK(day.params.back().hearth > 0.9f && day.params.back().embers > 0.9f);  // burning in full
+  CHECK(night.params.back().hearth < 0.05f);                                   // no flame at night ...
+  CHECK(night.params.back().embers > 0.4f && night.params.back().embers < 0.7f);  // ... but the glow of embers
+  CHECK(day.params.back().water == 0 && day.params.back().wet == 0);
+  // The action and the catastrophe reach the parameters.
+  const FireClip both = fireClip(false, 30, {{'c', 1.0}, {'x', 14.0}});
+  CHECK(both.params.back().collapses == 1 && both.params.back().lands == 1);
+  float water = 0, wet = 0, sparks = 0, hearth = 1;
+  for (const AmbientParams& p : both.params) {
+    water = std::max(water, p.water);
+    wet = std::max(wet, p.wet);
+    sparks = std::max(sparks, p.sparks);
+  }
+  for (size_t i = 20; i < both.params.size(); ++i) hearth = std::min(hearth, both.params[i].hearth);
+  CHECK(water > 0.9f);   // the stream hits the fire hard
+  CHECK(wet > 0.9f);     // and soaks it
+  CHECK(sparks > 0.4f);  // the landing sets off a shower of sparks (sampled once a second, while it fades)
+  CHECK(hearth < 0.3f);  // the flames are nearly out
+}
+
+TEST(the_fireplace_sends_events_with_their_places_for_the_collapse_the_landing_and_the_cracks) {
+  const FireClip clip = fireClip(false, 90, {{'c', 3.0}});
+  int pops = 0, collapses = 0, lands = 0;
+  for (const SoundEvent& e : clip.events) {
+    CHECK(e.x >= -kStageReach && e.x <= kStageReach && e.y >= 0 && e.y <= 1);
+    if (e.kind == EventKind::Pop) ++pops;
+    if (e.kind == EventKind::Collapse) ++collapses;
+    if (e.kind == EventKind::Land) ++lands;
+  }
+  CHECK(collapses == 1);
+  CHECK(lands >= 1 && lands <= 3);  // the broken half, and a fresh log that is laid on the stack 35 to 70 s later
+  CHECK(pops >= 20);  // the wood cracks every second or two
+  CHECK(clip.params.back().pops == static_cast<unsigned>(pops) / 3);  // (the events come with every crack, the sound only with every third)
+  // The break comes first, the landing a little later, and a collapse is not counted as a crack of the wood.
+  size_t iBreak = 0, iLand = 0;
+  for (size_t i = 0; i < clip.events.size(); ++i) {
+    if (clip.events[i].kind == EventKind::Collapse) iBreak = i;
+    if (clip.events[i].kind == EventKind::Land) iLand = i;
+  }
+  CHECK(iBreak < iLand);
+  // The fire and the water stand on the stage: the fire low and wide in the middle, the stream where it hits.
+  AssetPack pack = AssetPack::embedded();
+  World world(pack, pack.scene("fireplace"), 120, 36, 3);
+  world.step(0.05);
+  const Emitter hearth = world.emitter(EmitterKey::Hearth);
+  CHECK(hearth.level == 1.0f && std::fabs(hearth.x) < 0.5f && hearth.y < 0.4f);
+  CHECK(world.emitter(EmitterKey::Stream).level == 0.0f);  // no water yet
+  world.triggerRare();
+  float streamLevel = 0;
+  for (int i = 0; i < 100; ++i) {
+    world.step(0.05);
+    streamLevel = std::max(streamLevel, world.emitter(EmitterKey::Stream).level);
+  }
+  CHECK(streamLevel > 0.9f);
+  World tiny(pack, pack.scene("fireplace"), 16, 6, 3);  // too small for a fireplace: nothing to hear
+  tiny.step(0.05);
+  CHECK(tiny.emitter(EmitterKey::Hearth).level == 0.0f);
+}
+
+TEST(the_fireplace_roars_by_day_and_only_breathes_and_ticks_at_night) {
+  const FireClip day = fireClip(false, 20, {});
+  const FireClip night = fireClip(true, 20, {});
+  const double rmsDay = fireRms(day, 5, 20), rmsNight = fireRms(night, 5, 20);
+  CHECK(rmsDay > 0.01 && rmsDay < 0.08);  // about -30 dBFS, like the recording it follows
+  CHECK(rmsNight > 0.0005);               // the embers are heard
+  CHECK(rmsNight < 0.5 * rmsDay);         // but a good deal less than the flames
+  // The hiss of the flames is a daytime sound: gone when only embers glow.
+  const FireClip hissNight = fireClip(true, 12, {}, {SoundId::FireplaceHiss});
+  const FireClip hissDay = fireClip(false, 12, {}, {SoundId::FireplaceHiss});
+  CHECK(fireRms(hissNight, 6, 12) < 1e-4);
+  CHECK(fireRms(hissDay, 6, 12) > 2e-3);
+  // Its low end is the roar: most of the power of the day fire is under 150 Hz, and the night has only its breath.
+  const FireClip roarDay = fireClip(false, 12, {}, {SoundId::FireplaceRoar});
+  const FireClip roarNight = fireClip(true, 12, {}, {SoundId::FireplaceRoar});
+  CHECK(fireRms(roarDay, 6, 12) > 5 * fireRms(roarNight, 6, 12));
+  CHECK(fireRms(roarNight, 6, 12) > 1e-4);
+}
+
+TEST(the_fireplace_crackles_in_clusters_by_day_and_ticks_now_and_then_on_the_embers) {
+  const FireClip day = fireClip(false, 30, {}, {SoundId::FireplaceCrackle});
+  const FireClip night = fireClip(true, 30, {}, {SoundId::FireplaceCrackle});
+  const int nDay = fireCrackles(day, 10, 30, 0.004), nNight = fireCrackles(night, 10, 30, 0.004);
+  CHECK(nDay > 20 * 6);    // six or more a second (the recording has about nineteen)
+  CHECK(nNight < nDay / 2);  // the embers tick less often
+  CHECK(nNight > 0);
+  // They come in clusters: many follow the one before within a tenth of a second.
+  std::vector<double> env;
+  const size_t frame = 160;  // 10 ms
+  for (size_t i = static_cast<size_t>(10 * 16000); i + frame <= day.samples.size() / 2; i += frame) {
+    double m = 0;
+    for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(day.samples[(i + k) * 2])));
+    env.push_back(m);
+  }
+  int active = 0, busy = 0;
+  for (size_t j = 1; j < env.size(); ++j) {
+    if (env[j] > 0.004) {
+      ++active;
+      if (env[j - 1] > 0.004) ++busy;  // the tenth of a second before it was active too
+    }
+  }
+  CHECK(active > 100);
+  CHECK(busy > active / 3);
+  // Quiet crackles are many and loud ones are few (an exponential spread): the loudest are several times the median.
+  CHECK(firePeak(day, 10, 30) > 4 * 0.004);
+}
+
+TEST(a_collapse_is_heard_as_a_break_and_a_thump_and_the_sparks_crackle_faster) {
+  // Only the collapse's own sounds: silent until it happens.
+  const FireClip clip = fireClip(false, 10, {{'c', 3.0}}, {SoundId::FireplaceSplinter, SoundId::FireplaceLand});
+  CHECK(fireRms(clip, 0, 2.9) == 0.0);
+  CHECK(firePeak(clip, 3.0, 4.0) > 0.01);  // the break
+  CHECK(fireRms(clip, 6, 10) < 0.2 * firePeak(clip, 3.0, 6.0));  // and it is over after a few seconds
+  const FireClip landing = fireClip(false, 10, {{'c', 3.0}}, {SoundId::FireplaceLand});
+  CHECK(fireRms(landing, 0, 2.9) == 0.0);  // (the broken half falls for a while before it lands)
+  CHECK(firePeak(landing, 3.0, 7.0) > 0.01);
+  // The landing sets off a shower of sparks: the crackling is much busier for a couple of seconds than before.
+  const FireClip crackle = fireClip(false, 16, {{'c', 6.0}}, {SoundId::FireplaceCrackle});
+  const int before = fireCrackles(crackle, 2, 6, 0.004);
+  int showerBest = 0;
+  for (double t = 6.0; t < 12.0; t += 1.0) showerBest = std::max(showerBest, fireCrackles(crackle, t, t + 1.0, 0.004));
+  CHECK(showerBest * 4 > before * 1.3);  // (before is four seconds, the shower a second)
+  // At night a collapse is just as loud: the log breaks whatever the time of day.
+  const FireClip night = fireClip(true, 10, {{'c', 3.0}}, {SoundId::FireplaceSplinter});
+  CHECK(firePeak(night, 3.0, 4.0) > 0.01);
+}
+
+TEST(a_log_breaks_like_the_crackling_only_louder_in_a_few_snaps_and_a_shower_of_ticks_not_like_a_shot) {
+  // Every break has the same shape, after a recording of sticks breaking: two or three snaps within 0.1 s, the loudest not the
+  // first, and then ticks that thin out over a third of a second.
+  for (uint64_t seed : {1, 2, 3, 4}) {
+    const FireClip clip = fireClip(false, 6, {{'c', 2.0}}, {SoundId::FireplaceSplinter, SoundId::FireplaceCrackle}, LayoutId::Stereo, seed);
+    CHECK(fireRms(clip, 0, 1.9) > 0.0);  // (the crackling goes on before it)
+    // 5 ms envelope of the left channel from the event on.
+    std::vector<double> env;
+    const size_t frame = 80;
+    for (size_t i = static_cast<size_t>(2.0 * 16000); i + frame <= static_cast<size_t>(2.8 * 16000); i += frame) {
+      double m = 0;
+      for (size_t k = 0; k < frame; ++k) m = std::max(m, static_cast<double>(std::fabs(clip.samples[(i + k) * 2])));
+      env.push_back(m);
+    }
+    const double peak = *std::max_element(env.begin(), env.end());
+    CHECK(peak > 0.02);
+    // Snaps: frames that rise well above the one before and are within 12 dB of the peak, in the first 0.15 s.
+    int snaps = 0;
+    for (size_t j = 1; j < 30; ++j)
+      if (env[j] > 0.25 * peak && env[j] > 2.0 * env[j - 1]) ++snaps;
+    CHECK(snaps >= 2);
+    // The loudest frame is not in the first 15 ms: it is not one bang.
+    const size_t loudest = static_cast<size_t>(std::max_element(env.begin(), env.end()) - env.begin());
+    CHECK(loudest >= 3);
+    // The ticks after the snaps: many small bursts in the next third of a second.
+    int ticks = 0;
+    for (size_t j = 30; j < 80; ++j)
+      if (env[j] > 0.01 && env[j] > 1.5 * env[j - 1]) ++ticks;
+    CHECK(ticks >= 3);
+  }
+}
+
+TEST(the_cracks_of_the_wood_that_throw_sparks_are_heard_as_twigs_only_now_and_then) {
+  const FireClip clip = fireClip(false, 60, {}, {SoundId::FireplacePop});
+  const unsigned heard = clip.params.back().pops;
+  CHECK(heard >= 4 && heard <= 25);  // about one in three of a crack every one to two seconds: one every few seconds
+  // A twig is smaller than a log.
+  const FireClip log = fireClip(false, 6, {{'c', 2.0}}, {SoundId::FireplaceSplinter});
+  const FireClip twig = fireClip(false, 6, {}, {SoundId::FireplacePop});
+  CHECK(firePeak(log, 2.0, 2.6) > firePeak(twig, 0, 6) * 0.99);
+}
+
+TEST(the_water_is_heard_pouring_and_the_steam_and_the_sizzle_fade_as_the_flames_return) {
+  // The splash: silent before it, loud while it falls (a couple of seconds), gone after.
+  const FireClip water = fireClip(false, 40, {{'x', 4.0}}, {SoundId::FireplaceWater});
+  CHECK(fireRms(water, 0, 4.0) == 0.0);
+  const double pouring = fireRms(water, 4.3, 6.3);
+  CHECK(pouring > 0.01);
+  CHECK(fireRms(water, 12, 40) < 0.05 * pouring);
+  // Steam and sizzle: they start with the water, are strongest just after it and die away over the regrowth.
+  const FireClip steam = fireClip(false, 80, {{'x', 4.0}}, {SoundId::FireplaceSteam});
+  CHECK(fireRms(steam, 0, 4.0) == 0.0);
+  const double early = fireRms(steam, 12, 18), late = fireRms(steam, 50, 60);
+  CHECK(early > 0.004);
+  CHECK(late < 0.25 * early);
+  // The whole thing is a long arc: the day's level is back at the end, and under the water it is not what it was.
+  const FireClip all = fireClip(false, 90, {{'x', 10.0}});
+  const double before = fireRms(all, 2, 10), soaked = fireRms(all, 20, 30), after = fireRms(all, 80, 90);
+  CHECK(std::fabs(20 * std::log10(after / before)) < 4.0);  // the fire is back within 4 dB of what it was
+  CHECK(soaked > 0.0);
+  CHECK(fireRms(all, 40, 50) < before);  // the flames are still low, the roar is not back
+  // At night the same: the embers' breath returns.
+  const FireClip nightWet = fireClip(true, 60, {{'x', 5.0}});
+  CHECK(fireRms(nightWet, 0, 5) > 0.0);
+  CHECK(fireRms(nightWet, 10, 20) > fireRms(nightWet, 0, 5));  // the water is louder than the embers
+}
+
+TEST(the_burning_down_is_heard_as_breaking_logs_then_laid_logs_then_air_blown_into_the_embers) {
+  const FireClip clip = fireClip(false, 75, {{'X', 3.0}});
+  // Every log that breaks is heard where it breaks, and every log that is laid on lands with a thump.
+  size_t collapses = 0, lands = 0, pops = 0;
+  for (const SoundEvent& e : clip.events) {
+    collapses += e.kind == EventKind::Collapse ? 1 : 0;
+    lands += e.kind == EventKind::Land ? 1 : 0;
+    pops += e.kind == EventKind::Pop ? 1 : 0;
+  }
+  CHECK(collapses >= 4);
+  CHECK(lands >= 5);
+  CHECK(pops >= 1);
+  // The air: it is silent before the blowing, arrives in four puffs, and is gone once the fire burns again.
+  int firstAir = -1, lastAir = -1, puffs = 0;
+  for (size_t i = 0; i < clip.params.size(); ++i) {
+    const bool on = clip.params[i].air > 0.05f;
+    if (on && firstAir < 0) firstAir = static_cast<int>(i);
+    if (on) lastAir = static_cast<int>(i);
+  }
+  CHECK(firstAir > 10 && lastAir > firstAir && lastAir < 70);
+  for (const AmbientParams& q : clip.params) puffs += q.air > 0.9f ? 1 : 0;
+  CHECK(puffs >= 2);
+  const FireClip blow = fireClip(false, 75, {{'X', 3.0}}, {SoundId::FireplaceBlow});
+  CHECK(fireRms(blow, 0, static_cast<double>(firstAir)) == 0.0);
+  CHECK(fireRms(blow, static_cast<double>(firstAir), static_cast<double>(lastAir) + 2.0) > 0.004);
+  CHECK(fireRms(blow, static_cast<double>(lastAir) + 4.0, 75) < 0.01 * fireRms(blow, static_cast<double>(firstAir), static_cast<double>(lastAir) + 2.0));
+  // The fire itself is quiet in the embers' time and back to its level at the end.
+  const double before = fireRms(clip, 0.5, 3.0), embers = fireRms(clip, 11, 18), after = fireRms(clip, 66, 75);
+  CHECK(embers < 0.3 * before);
+  CHECK(std::fabs(20 * std::log10(after / before)) < 4.0);
+}
+
+TEST(the_fireplace_sound_is_deterministic_and_finite_in_every_layout) {
+  const FireClip a = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}});
+  const FireClip b = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}});
+  CHECK(a.samples == b.samples);
+  const FireClip other = fireClip(false, 12, {{'c', 2.0}, {'x', 6.0}}, {}, LayoutId::Stereo, 6);
+  CHECK(a.samples != other.samples);
+  for (int i = 0; i < kLayoutCount; ++i) {
+    const FireClip clip = fireClip(i % 2 == 0, 14, {{'c', 2.0}, {'x', 6.0}}, {}, static_cast<LayoutId>(i));
+    CHECK(clip.channels == Layout::named(static_cast<LayoutId>(i)).channels());
+    for (float v : clip.samples) CHECK(std::isfinite(v) && std::fabs(v) <= 1.0f);
+    CHECK(fireRms(clip, 0, 14) > 1e-4);
+  }
+}
+
+TEST(the_fireplace_places_its_crackling_on_the_fire_and_the_landing_where_it_landed) {
+  // In a room the crackling comes from the front where the fire is, not from behind: the front speakers carry
+  // much more of it than the rear ones.
+  const Layout room = Layout::named(LayoutId::S7_1_4);
+  const FireClip clip = fireClip(false, 20, {}, {SoundId::FireplaceCrackle}, LayoutId::S7_1_4);
+  double front = 0, rear = 0;
+  for (int c = 0; c < room.channels(); ++c) {
+    const Speaker& sp = room.speaker(c);
+    if (sp.isLfe() || sp.elevation > 1.0f) continue;
+    double sum = 0;
+    size_t n = 0;
+    for (size_t i = static_cast<size_t>(5 * 16000) * static_cast<size_t>(clip.channels); i < clip.samples.size(); i += static_cast<size_t>(clip.channels), ++n) sum += static_cast<double>(clip.samples[i + static_cast<size_t>(c)]) * clip.samples[i + static_cast<size_t>(c)];
+    const double rms = std::sqrt(sum / static_cast<double>(n));
+    if (std::fabs(sp.azimuth) < 60.0f) front += rms;
+    if (std::fabs(sp.azimuth) > 100.0f) rear += rms;
+  }
+  CHECK(front > 2 * rear);
 }
 
 /// `v` as a float literal for a golden table: "0.5f", and "0.0f" (not the invalid "0f") for a window that is exactly silent.

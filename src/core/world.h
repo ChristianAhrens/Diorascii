@@ -865,6 +865,7 @@ class World {
   /// Seconds until the next rare event; negative means none is scheduled yet.
   /// The fire of a fireplace scene (see core/fireplace.h); null in the other scenes.
   std::unique_ptr<Fireplace> fireplace_;
+  unsigned seenCracks_ = 0, seenLands_ = 0, seenCollapses_ = 0;  ///< the fireplace's counters as the last step saw them (each increase is a sound event)
   double rareTimer_ = 0;
   /// A wiped-out entity waiting to be brought back.
   struct Restock {

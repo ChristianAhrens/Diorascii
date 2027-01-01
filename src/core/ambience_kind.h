@@ -6,8 +6,8 @@
 namespace dio {
 
 /// What a scene sounds like.
-enum class AmbientKind { Silent, Forest, Aquarium, Desert, Moon, Mountains, City };
+enum class AmbientKind { Silent, Forest, Aquarium, Desert, Moon, Mountains, City, Fireplace };
 /// Number of AmbientKind values.
-inline constexpr int kAmbientKinds = 7;
+inline constexpr int kAmbientKinds = 8;
 
 }  // namespace dio

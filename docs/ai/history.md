@@ -102,10 +102,11 @@ whole screen (192 by 54 cells of 10 by 20 points, no safe-area borders).
 **2027-01-01 (later)** Before v1.5.0 the owner asked for: the fireplace's sounds reworked after two recordings of sticks breaking (a log break is
 a few quick snaps and a shower of ticks, made of the crackling's own voices, not a creak and a shot-like crack; twig cracks are heard one in three);
 the desert's tornado fitted to two thirds of the scene height (`fit-height`) and ponds with their own outline (`pond: yes`); `x` always the first
-catastrophe (it was weighted, and looked random), `X` the second; and all documentation and the screenshots brought up to date. The new stills and
-videos of the fireplace and the new stills of the desert were rendered offline from the simulation with a helper that is not in the repository
-(Menlo, 12 by 24 pixels a cell, 100 by 40 cells, then the rounded corners and shadow of `scripts/process-screengrabs.sh`), not recorded from a
-terminal like the others; the other scenes' pictures and the desert's videos are the old recordings.
+catastrophe (it was weighted, and looked random), `X` the second; and all documentation and the screenshots brought up to date. All
+fourteen stills (seven scenes, day and night) and the fireplace's two videos were rendered offline from the simulation with a helper that is not in
+the repository (Menlo, 12 by 24 pixels a cell, 100 by 40 cells, seed 4 after 8 s, then the rounded corners and shadow of
+`scripts/process-screengrabs.sh`), at the owner's request, so that they look alike; they replace the stills cut from terminal recordings (in git
+history). The other scenes' videos are still the old terminal recordings.
 
 ## What was not done, on purpose
 

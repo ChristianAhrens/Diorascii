@@ -398,6 +398,96 @@ void twister(Entity& e, World& w, double dt) {
   }
 }
 
+/// A pond shaped for this occasion, of the same kind as `base` (an oasis sprite: rows of solid water-colored blocks whose
+/// ripples run across the frames). Its width is the authored one give or take a few cells, and its outline is not a
+/// rectangle: a rounded one, each side a little different, leaning one way (like a kidney) and now and then with a bay in
+/// one bank. The ripples are the authored stripes, cut to the outline.
+std::shared_ptr<const Sprite> pondOfShape(const Sprite& base, Rng& rng) {
+  const int rows = base.height();
+  const int authored = base.width();
+  const int shrink = rng.rangeInt(-3, 2);
+  const int grow = rng.rangeInt(0, 3);
+  const int width = std::max(authored + shrink + grow, 10);
+  const double lean = rng.range(-0.14, 0.14) * width;   // how far the top bank lies to one side of the bottom one
+  const bool bay = rng.chance(0.5);
+  const int bayRow = rng.rangeInt(0, std::max(rows - 1, 0));
+  const bool bayLeft = rng.chance(0.5);
+  const int bayDepth = rng.rangeInt(2, std::max(3, width / 5));
+  std::vector<int> left(static_cast<size_t>(rows)), right(static_cast<size_t>(rows));
+  const double mid = (rows - 1) / 2.0;
+  for (int r = 0; r < rows; ++r) {
+    const double t = std::fabs(r - mid) / (mid + 0.8);
+    const double round = 0.5 * width * (1.0 - std::sqrt(std::max(0.0, 1.0 - t * t)));  // an ellipse's inset
+    const double wobbleL = rng.range(0.0, 0.08 * width + 1.0);
+    const double wobbleR = rng.range(0.0, 0.08 * width + 1.0);
+    const double tilt = mid > 0 ? lean * (mid - r) / mid * 0.5 : 0.0;
+    int l = static_cast<int>(std::lround(round + wobbleL + std::max(tilt, 0.0)));
+    int rt = static_cast<int>(std::lround(round + wobbleR + std::max(-tilt, 0.0)));
+    if (bay && r == bayRow) (bayLeft ? l : rt) += bayDepth;
+    left[static_cast<size_t>(r)] = l;
+    right[static_cast<size_t>(r)] = rt;
+  }
+  // Never thinner than a third of the width (two thirds in the middle row), so it stays a pond.
+  for (int r = 0; r < rows; ++r) {
+    const int most = width - std::max(4, (std::fabs(r - mid) < 0.6 ? 2 * width / 3 : width / 3));
+    const int sum = left[static_cast<size_t>(r)] + right[static_cast<size_t>(r)];
+    if (sum > most) {
+      const double k = static_cast<double>(most) / sum;
+      left[static_cast<size_t>(r)] = static_cast<int>(left[static_cast<size_t>(r)] * k);
+      right[static_cast<size_t>(r)] = static_cast<int>(right[static_cast<size_t>(r)] * k);
+    }
+  }
+  std::vector<SpriteFrame> frames;
+  for (size_t k = 0; k < base.frameCount(); ++k) {
+    const SpriteFrame& src = base.frame(false, k);
+    SpriteFrame f;
+    for (int r = 0; r < rows; ++r) {
+      std::u32string art(static_cast<size_t>(width), U' '), mask(static_cast<size_t>(width), U' ');
+      const std::u32string& stripes = src.mask[static_cast<size_t>(r)];
+      for (int c = left[static_cast<size_t>(r)]; c < width - right[static_cast<size_t>(r)]; ++c) {
+        mask[static_cast<size_t>(c)] = stripes.empty() ? U'c' : stripes[static_cast<size_t>(c) % stripes.size()];
+      }
+      f.art.push_back(std::move(art));
+      f.mask.push_back(std::move(mask));
+    }
+    frames.push_back(std::move(f));
+  }
+  return Sprite::fromFrames(base.name(), std::move(frames), base.props());
+}
+
+/// A tornado of the same kind as `base` (its header: speed, color, behavior...) but `rows` tall, for a scene of any height.
+/// The shape is the authored one scaled up: a funnel that is 13 cells wide at the top for 9 rows and 0.6 cells wider for
+/// every row more, narrowing to a two-cell stem in the bottom row, with a `\` and a `/` for its edges and the
+/// diagonal stripes of `~=-:.,` inside, which the frames shift along so that it seems to spin.
+std::shared_ptr<const Sprite> tornadoOfHeight(const Sprite& base, int rows) {
+  static const std::u32string kStripes = U"~=-:.,";
+  rows = std::max(rows, 3);
+  const int top = std::max(static_cast<int>(std::lround(13.0 + 0.6 * (rows - 9))), 6);  // 13 cells for the authored 9 rows, then ever less wide for its height
+  std::vector<SpriteFrame> frames;
+  const int kFrames = 3;
+  for (int k = 0; k < kFrames; ++k) {
+    SpriteFrame f;
+    for (int i = 0; i < rows; ++i) {
+      std::u32string row(static_cast<size_t>(top), U' ');
+      if (i == rows - 1) {  // the stem
+        row[static_cast<size_t>(top / 2 - 1)] = U'|';
+        row[static_cast<size_t>(top / 2)] = U'|';
+      } else {
+        const double u = rows > 2 ? static_cast<double>(i) / (rows - 1) : 0.0;
+        const int width = std::max(3, static_cast<int>(std::lround(top - (top - 3) * std::pow(u, 1.1))));
+        const int left = (top - width) / 2;
+        for (int c = 0; c < width; ++c) row[static_cast<size_t>(left + c)] = kStripes[static_cast<size_t>((c + i + 2 * k) % 6)];
+        row[static_cast<size_t>(left)] = U'\\';
+        row[static_cast<size_t>(left + width - 1)] = U'/';
+      }
+      f.art.push_back(std::move(row));
+      f.mask.push_back(std::u32string(static_cast<size_t>(top), U' '));
+    }
+    frames.push_back(std::move(f));
+  }
+  return Sprite::fromFrames(base.name(), std::move(frames), base.props());
+}
+
 /// Walks along a ledge of its mountain zone, in hops if the sprite has a `hop-period`. It turns
 /// round where the zone ends (or the mountain: it never walks into the sky), and now and then
 /// climbs or drops to another ledge.
@@ -809,6 +899,7 @@ void World::placeDecor(const SceneDef::Decor& d, const DecorAnchor* fixed) {
   }
   auto sprite = pack_->find(names[static_cast<size_t>(rng_.rangeInt(0, static_cast<int>(names.size()) - 1))]);
   if (!sprite) return;
+  if (sprite->props().has("pond")) sprite = pondOfShape(*sprite, rng_);  // no two ponds are alike: the shape is made now
   const Props& p = sprite->props();
   const bool onRail = p.str("habitat", "ground") == "rail";
   if (onRail && railY_ < 0) return;  // no railway on this screen
@@ -875,7 +966,11 @@ void World::placeDecor(const SceneDef::Decor& d, const DecorAnchor* fixed) {
 
 Entity* World::spawnEffect(const std::string& spriteName, double x, double y, int z, double vx,
                            double vy) {
-  auto sprite = pack_->find(spriteName);
+  return spawnEffect(pack_->find(spriteName), x, y, z, vx, vy);
+}
+
+Entity* World::spawnEffect(const std::shared_ptr<const Sprite>& sprite, double x, double y, int z, double vx,
+                           double vy) {
   if (!sprite) return nullptr;
   auto e = std::make_unique<Entity>();
   e->sprite = sprite;
@@ -1237,8 +1332,11 @@ int World::interact() {
     if (funnel && countTag("tornado") == 0 && rng_.chance(0.5)) {  // a tornado instead of the plain storm
       const auto [vmin, vmax] = funnel->props().range("speed", {3, 5});
       const double speed = rng_.range(vmin, vmax);
-      spawnEffect(a.extra, stormDir_ > 0 ? -funnel->width() : w_, seabedY_ - funnel->height(), 6,
-                  stormDir_ * speed, 0);
+      if (funnel->props().has("fit-height")) {  // as tall as the scene: a share of its height, at most what is above the ground
+        const int rows = std::clamp(static_cast<int>(std::lround(funnel->props().num("fit-height", 0.66) * h_)), 5, std::max(seabedY_ - 1, 5));
+        funnel = tornadoOfHeight(*funnel, rows);
+      }
+      spawnEffect(funnel, stormDir_ > 0 ? -funnel->width() : w_, seabedY_ - funnel->height(), 6, stormDir_ * speed, 0);
       flushIncoming();
       return 1;
     }

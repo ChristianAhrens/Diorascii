@@ -588,6 +588,9 @@ class World {
   /// debris, food...).
   /// @return the new entity (valid until the end of the step), or nullptr if the sprite is unknown
   Entity* spawnEffect(const std::string& spriteName, double x, double y, int z, double vx, double vy);
+  /// The same with a sprite at hand (one made for this occasion, such as a tornado fitted to the scene's height).
+  /// @return the new entity (valid until the end of the step), or nullptr if `sprite` is null
+  Entity* spawnEffect(const std::shared_ptr<const Sprite>& sprite, double x, double y, int z, double vx, double vy);
   /// Counts a catch. Called by predator behaviors.
   void noteEaten() { ++eaten_; }
   /// Counts an eaten food flake and records the sound at the point `cx`, `cy` (cells) of layer `z`.

@@ -114,7 +114,7 @@ actions (up, down, left, right, select, back), so any input device can use it.
 |---|---|---|
 | Aquarium | Feed the fish | a clump of eight twinkling flakes of food sinks from the surface (at most 30 at once); fish swim over and eat them, and the action's name flashes on screen so you can tell it worked |
 | Forest | Make it rain | it rains for about 18 seconds (pressing again keeps it going): drops streak down at a slant and splash on the bank and in the river, clouds roll in and the light dims, then it clears up again |
-| Desert | Sandstorm or tornado | a coin toss each time. A sandstorm blows grains across the whole screen for about 16 seconds while the sky turns ochre and the sun disappears. A tornado crosses the scene instead, weaving, whirling up sand and **throwing every animal in its path into the air**; they land dazed, and then walk on. Pressing again during a tornado brings the sandstorm on top of it. |
+| Desert | Sandstorm or tornado | a coin toss each time. A sandstorm blows grains across the whole screen for about 16 seconds while the sky turns ochre and the sun disappears. A tornado about **two thirds as tall as the screen** crosses the scene instead, weaving, whirling up sand and **throwing every animal in its path into the air**; they land dazed, and then walk on. Pressing again during a tornado brings the sandstorm on top of it. |
 | Mountains | Snowstorm | an icy wind sweeps snow across the whole screen for about 22 seconds: flakes race sideways while they settle, the peaks and the sun vanish in a pale whiteout, the birds fall silent and the wind howls (see below) |
 | City | Call an ambulance | an ambulance drives through the streets with its lights flashing |
 | Fireplace | Collapse a log | the upper log of the stack breaks in two and one half falls down onto the logs below; it lands in a shower of **sparks that stream up** the chimney for a few seconds while the flames leap up (by night too, when only embers glow). One collapse at a time. Now and then a fresh log is laid on the stack, and the smallest log burns away |
@@ -405,6 +405,8 @@ Header keys:
 | `lash-shot: yes` | the lashes of a catastrophe are rifle shots (a straight, quick tracer line, counted by the sound) rather than tongues or tentacles; with `strike-aim: around` and `strike-reach` (the poachers' helicopter) |
 | `strike-sprite`, `screen-flash`, `storm-rain` | a bolt that hits the ground under the attacker, seconds of screen flashing (two quick flashes), and seconds of rain it brings (needs a weather action in the scene) |
 | `tag: gloom` | the scene darkens (like heavy weather) while this sprite is around |
+| `pond: yes` | an oasis pond (solid water blocks): its outline is made anew each time it is placed (the width varies by a few cells, the banks are rounded, lean and sometimes have a bay), the ripples of the authored frames cut to it |
+| `fit-height: 0.66` | a tornado sprite (the `weather` action's funnel): it is redrawn to this share of the scene's height (at most what is above the ground, at least 5 rows) each time one comes, keeping the proportions of the authored one, so it is as tall on a big terminal as on a small one |
 | `backing: 0.5` | darkens the background behind the sprite's glyphs by this share (full style only), so light sprites stay readable on bright and dark backdrops |
 | `hop-period`, `hop-height` | seconds per hop and hop height in rows, for the `hop` behavior |
 | `destructible: no` | survives meteor strikes (ground sprites are destructible by default) |
@@ -512,7 +514,7 @@ scenes. See `assets/scenes/aquarium.scene`, `moon.scene` and `mountains.scene`.
     # per-cols n: one more for every n columns, each somewhere else; a|b picks one of the sprites
     # anchor yes: the lines after it may use the alignments from-left, from-right and from-center, which
     # measure the margin from that decoration's left edge, right edge or middle (the desert's palms and reeds
-    # follow the oasis, whose size (oasis|oasis_small|oasis_big) and place are new every time)
+    # follow the oasis, whose size (oasis|oasis_small|oasis_big), shape and place are new every time)
 
     --- events                      # <sprite> <weight>; one at a time
     shark   3

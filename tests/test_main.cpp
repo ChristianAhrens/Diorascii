@@ -1352,6 +1352,65 @@ TEST(a_storm_at_night_hides_the_stars) {
   CHECK(world.light().stars < 0.25);  // the dust hides them
 }
 
+TEST(the_tornado_of_the_desert_is_two_thirds_as_tall_as_the_scene_whatever_its_size) {
+  AssetPack pack = AssetPack::embedded();
+  for (int height : {24, 36, 54, 90}) {
+    const int wide = height * 4;
+    int rows = 0;
+    for (uint64_t seed = 1; seed <= 60 && rows == 0; ++seed) {  // the coin toss gives a tornado in about half of the runs
+      World world(pack, pack.scene("desert"), wide, height, seed);
+      world.interact();
+      world.step(0.05);
+      for (auto& e : world.entities()) {
+        if (e->tag != "tornado") continue;
+        rows = e->height();
+        CHECK(e->y + e->height() == world.seabedY());  // still standing on the ground
+        CHECK(e->width() >= 6 && e->width() <= wide / 2);
+        CHECK(e->sprite->frameCount() >= 2);  // and whirling
+      }
+    }
+    const int want = std::clamp(static_cast<int>(std::lround(0.66 * height)), 5, height);
+    CHECK(rows > 0);
+    CHECK(std::abs(rows - want) <= 1 || rows == std::max(5, want));  // (it never reaches above the sky nor through the ground)
+    CHECK(rows >= height / 2);
+  }
+  // A scene without the property keeps the authored sprite: the test sprites of the other tests are as they were.
+  AssetPack small = stormPack();
+  CHECK(small.find("funnel") && small.find("funnel")->height() == 3);
+}
+
+TEST(no_two_ponds_of_the_oasis_have_the_same_shape_but_each_is_one_pool_with_a_rounded_outline) {
+  AssetPack pack = AssetPack::embedded();
+  std::set<std::string> outlines;
+  for (uint64_t seed = 1; seed <= 40; ++seed) {
+    World world(pack, pack.scene("desert"), 160, 40, seed);
+    const Entity* pond = nullptr;
+    for (auto& e : world.entities()) {
+      if (e->sprite->name().rfind("oasis", 0) == 0) pond = e.get();
+    }
+    CHECK(pond != nullptr);
+    if (!pond) continue;
+    const SpriteFrame& f = pond->sprite->frame(false, 0);
+    std::string outline;
+    for (size_t r = 0; r < f.mask.size(); ++r) {
+      const std::u32string& row = f.mask[r];
+      const size_t a = row.find_first_not_of(U' '), b = row.find_last_not_of(U' ');
+      CHECK(a != std::u32string::npos);  // every row has water ...
+      if (a == std::u32string::npos) continue;
+      CHECK(row.find(U' ', a) == std::u32string::npos || row.find(U' ', a) > b);  // ... in one piece
+      CHECK(b - a + 1 >= 6 && b - a + 1 >= row.size() / 3);
+      outline += std::to_string(a) + "-" + std::to_string(b) + "/";
+    }
+    for (size_t k = 1; k < pond->sprite->frameCount(); ++k) {  // the ripples run through the same outline in every frame
+      const SpriteFrame& g = pond->sprite->frame(false, k);
+      for (size_t r = 0; r < g.mask.size(); ++r)
+        CHECK(g.mask[r].find_first_not_of(U' ') == f.mask[r].find_first_not_of(U' ') && g.mask[r].find_last_not_of(U' ') == f.mask[r].find_last_not_of(U' '));
+    }
+    outlines.insert(outline);
+  }
+  CHECK(outlines.size() >= 25);  // (of 40 ponds: the sizes repeat, the outlines hardly ever)
+}
+
 TEST(a_tornado_crosses_the_scene_whirls_up_sand_and_darkens_the_sky) {
   AssetPack pack = stormPack();
   uint64_t seed = 0;

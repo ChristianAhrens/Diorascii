@@ -92,7 +92,7 @@ _          .'       '. ^               _.-"-.)("-._           _.-"-._  .`
 
 ![The desert at night](../../Resources/Diorascii_Desert_Night.png)
 
-Dunes with cacti, an oasis (its pond is small, medium or big and lies in a different place every time, with its palms and reeds on the shore), and animals such as camels, lizards and a lion; bats and the lion come out at night.
+Dunes with cacti, an oasis (its pond is small, medium or big, has a different outline every time (round, leaning, sometimes with a bay) and lies in a different place, with its palms and reeds on the shore), and animals such as camels, lizards and a lion; bats and the lion come out at night.
 
 <!-- dump: --scene desert --seed 4 --dump 250 --size 78x20 -->
 ```text
@@ -102,25 +102,25 @@ Dunes with cacti, an oasis (its pond is small, medium or big and lies in a diffe
                               \    /
                                '--'
 
-                                               \ | /          \ | /
-             ^                              ,-.-\|/-.-,    ,-.-\|/-.-,
-            / \                            '  .-\|/-.  `  '  .-\|/-.  `
-         \ | / \                                 |              |
-        -.\|/.- \                 ^              )              )
-     _   / |    .----------.     / \             |              |           _
-    | | /,\) /                \ / .------.       (, | ,    , | ,(  .------.| |
-   _| |.-(o>                   /            \    || |/|    | |/||         _| |
-   | |/(.)()>                /                \  ||/| |    |/|/||         | |
-  _| |_|| )||  `` _   . ' .  , : ,     .      .                    ` .'_.--.__
-  :| |  ||  || , | |_  ,..    .  :         ,` , .                  .: /   | |\
- : |_|    ..   , |_  |,   .   :,           `'   `                   '(________
+                                          \ | /         \ | /
+             ^                         ,-.-\|/-.-,   ,-.-\|/-.-,
+            / \                       '  .-\|/-.  ` '  .-\|/-.  `
+         \ | / \                            |             |
+        -.\|/.- \                 ^         )             )
+     _   / |    .-,\-------.     / \        |             |                 _
+    | |_o_/) /  .-(o>         \ / .------.  (, | ,   , | ,(        .------.| |
+   _| |_  /|    ( ) )          /            || |/|   | |/||     /         _| |
+  ,\ |/|   |    ||  ||       /              ||/| |   |/| ||   /           | |
+.-(o>|_|       `` _   . ' .  , : ,     .      .          `,     ,  ` .'_.--.__
+( )|)|         , | |_  ,..    .  :         ,`                `  ,  .: /   | |\
+|| |||    ..   , |_  |,   .   :,           `'            ,    '     '(________
       '          . |_| .     .   , : .    .,  . '  : ':  : :    .     :  : '
       :  `           '  : `    ` ,.  . ' .'  ,'  .       ,  '.  `   :   '  .
 ```
 <!-- /dump -->
 
 - **Action `f`, sandstorm or tornado** (a coin toss): a sandstorm blows grains across the whole screen for about 16
-  seconds while the sky turns ochre. A tornado crosses the scene instead, whirls up sand and throws every animal in its
+  seconds while the sky turns ochre. A tornado, about two thirds as tall as the screen, crosses the scene instead, whirls up sand and throws every animal in its
   path into the air; they land dazed and walk on. Pressing again during a tornado adds the sandstorm.
 - **Sandworm** (`x`): a huge banded worm crawls through the dunes and lashes out a tongue at the animals on the ground
   ahead of it, swallowing each one it reaches (what flies is spared). A tornado that crosses its path is swallowed

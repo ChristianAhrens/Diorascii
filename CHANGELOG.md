@@ -10,6 +10,15 @@ the GitHub release (see "Releasing" in the README).
 
 ## [Unreleased]
 
+## [1.5.0] 2027-01-01
+### Added
+- The fireplace, a seventh scene: a log fire that burns in full by day and glows as embers at night, with its own sound. The action breaks a log in a shower of sparks; the catastrophes are a splash of water (`x`) and the logs burning down to embers until new ones are laid on and relit (`X`).
+
+### Changed
+- `x` always summons a scene's first catastrophe and `X` the second; `x` used to pick by chance.
+- The desert's tornado is two thirds as tall as the scene, and every oasis pond has its own shape.
+- The Apple TV app fills the whole screen without black borders.
+
 ## [1.4.1] 2026-12-30
 ### Changed
 - Sound tuning after listening and real recordings: calmer forest wind and rain, a sharper lightning crack, a quieter aquarium with a singing whale, a rougher sandworm, a shouting yeti, and a more menacing monster and fire in the City. The levels of all scenes are better balanced.

@@ -50,6 +50,24 @@
   A second case, `leaving_and_re_entering_the_forest_...` (`tests/ambience_golden_switch.inc`, RMS per second over 24 s), pins a forest storm that is left while the thunder rumbles
   and re-entered; its values were recorded from the synth *before* the forest chain was gated, so it proves the gate changed nothing audible and keeps the random draws in step.
 
+## Pictures (README, manual, project page)
+
+The pictures in `Resources/` (`Diorascii_<Name>_<Day|Night>.png`, the stills; `.mp4`, the clips of the project page) can be made in two ways, and
+a page should not mix them: from screen recordings of a terminal (`scripts/process-screengrabs.sh`, needs the owner's recordings), or **rendered from the
+simulation, which an AI collaborator can do alone: `scripts/render-stills.sh`** (macOS only; needs `magick`, and `ffmpeg` for clips).
+
+- `scripts/render-stills.sh stills [scene...]` writes the two stills of every scene named (all seven by default); `scripts/render-stills.sh video
+  <scene> <day|night>` writes a 10 s clip with the scene's action at 5 s. The script builds `diorascii_core`, compiles `tools/render/render_frames.mm`
+  (the renderer: runs a `World` headless and draws its `Frame` in Menlo, 12x24 pixels a cell; usable alone for a picture at a chosen second, or with an
+  action or catastrophe, see its header) and gives the stills the rounded corners and shadow that the recordings' stills have.
+- It is deterministic: seed 4 at 8 s, 100x40 cells (the fireplace: seed 7 at 4 s). The same command on an unchanged scene reproduces the files byte for
+  byte (checked for the fireplace stills and clip), so re-running it shows in `git status` what a change did to the pictures.
+- **Re-render after every visible change to a scene** (new sprites, colors, a new scene, a changed decoration) and look at the result
+  (`Read` on a PNG shows it): the tool draws what the core produces, it cannot judge it. A new scene needs its name in the script's default list, the README
+  and manual tables (`Resources/...` rows), and, for the project page, a button in `pages/index.html` and a clip.
+- What it can not show: the look in a real terminal (font, cell shape, the 16 and 256 color styles, the Linux console); say so when the pictures are
+  new. The `terminal` and `mono` styles can be rendered with the tool's style argument, for review only.
+
 ## Art conventions
 
 - All art is original; never trace or paste from asciiquarium or its ports.
@@ -136,6 +154,10 @@ levels were only measured. Accumulated preferences from the forest iterations:
 - Yeti and monster roars (2026-12-29, owner: "adapt them to the worm recording"): the same character as the worm's bellow: a deep rough tone with stronger harmonics (a fourth
   was added; the third is 0.8 instead of 0.5), a slow pitch wander of 4 % and the uneven tremble of 18-34 times a second (`menaceTrem_`), level 0.13 instead of 0.14. Pitch ranges are
   as before (yeti 96-146 Hz, lizard 58-108 Hz). The winged monster's screech is unchanged. Measured only.
+- Fireplace (2027-01-01, owner, with a recording of a fire in the day mode; the file is not in the repository): measured, see architecture "Fireplace sound" for the numbers. The owner asked for
+  the recording as orientation only, for objects where meaningful and beds or atmos where required, and for custom sounds for the action and the catastrophe. By day crackle and flame hiss; at night
+  only embers, so no hiss. Tools used: an offline render of the scene (world stepped at 20 Hz into the synth, scripted action and catastrophe) and an analyser (third-octave power, octave bands of the quietest
+  frames, a crackle detector on the high-passed 1 ms envelope: onsets 4 times over a running 30th percentile, gaps, decay, centroid), run on the recording and on the render. Keep comparing like with like.
 - Flood (2026-12-23, owner): "too much unmodulated white noise". Now the 190 Hz roar surges (0.23 and 0.57 Hz, per speaker phase) and a gurgling band of 190-480 Hz
   with irregular modulation sits above it; nothing above about 500 Hz.
 - Desert calm: barely audible. Moon: only a faint ground drone. Mountains: no chiming birds

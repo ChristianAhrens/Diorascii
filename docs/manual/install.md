@@ -101,7 +101,7 @@ show the gradient backdrops of the default style. `--console` forces that look i
 
 The Apple TV app is not part of the release downloads. It is generated and built from the source with CMake and Xcode
 (macOS only), see [Build](https://github.com/ChristianAhrens/Diorascii#build) in the README; a TestFlight build is
-possible for the owner. It shows the same scenes with the Siri Remote (swipe left and right: scene, up: time of day, down:
+possible for the owner. It draws the scene over the whole screen (no black borders) on a fixed, fine grid of 192 by 54 characters, on 1080p and 4K alike. It shows the same scenes with the Siri Remote (swipe left and right: scene, up: time of day, down:
 the sound, click: the scene's action, hold the click: the menu) and plays the sound through the audio route of the Apple
 TV, with 3D audio on AirPods. It has not yet been tried on a real Apple TV. There is no iPhone or iPad app.
 

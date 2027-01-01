@@ -303,7 +303,7 @@ int main(int argc, char** argv) {
     }
     for (int i = 0; i < opt.dumpSteps; ++i) {
       if (i == opt.dumpAct) world.interact();
-      if (i == opt.dumpRare) world.triggerRare(opt.dumpRareOther ? RarePick::Other : RarePick::Weighted);
+      if (i == opt.dumpRare) world.triggerRare(opt.dumpRareOther ? RarePick::Other : RarePick::Common);
       world.step(1.0 / 20);
     }
     Frame frame;

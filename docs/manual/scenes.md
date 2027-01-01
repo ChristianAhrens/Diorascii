@@ -92,7 +92,7 @@ _          .'       '. ^               _.-"-.)("-._           _.-"-._  .`
 
 ![The desert at night](../../Resources/Diorascii_Desert_Night.png)
 
-Dunes with cacti, an oasis (its pond is small, medium or big and lies in a different place every time, with its palms and reeds on the shore), and animals such as camels, lizards and a lion; bats and the lion come out at night.
+Dunes with cacti, an oasis (its pond is small, medium or big, has a different outline every time (round, leaning, sometimes with a bay) and lies in a different place, with its palms and reeds on the shore), and animals such as camels, lizards and a lion; bats and the lion come out at night.
 
 <!-- dump: --scene desert --seed 4 --dump 250 --size 78x20 -->
 ```text
@@ -102,25 +102,25 @@ Dunes with cacti, an oasis (its pond is small, medium or big and lies in a diffe
                               \    /
                                '--'
 
-                                               \ | /          \ | /
-             ^                              ,-.-\|/-.-,    ,-.-\|/-.-,
-            / \                            '  .-\|/-.  `  '  .-\|/-.  `
-         \ | / \                                 |              |
-        -.\|/.- \                 ^              )              )
-     _   / |    .----------.     / \             |              |           _
-    | | /,\) /                \ / .------.       (, | ,    , | ,(  .------.| |
-   _| |.-(o>                   /            \    || |/|    | |/||         _| |
-   | |/(.)()>                /                \  ||/| |    |/|/||         | |
-  _| |_|| )||  `` _   . ' .  , : ,     .      .                    ` .'_.--.__
-  :| |  ||  || , | |_  ,..    .  :         ,` , .                  .: /   | |\
- : |_|    ..   , |_  |,   .   :,           `'   `                   '(________
+                                          \ | /         \ | /
+             ^                         ,-.-\|/-.-,   ,-.-\|/-.-,
+            / \                       '  .-\|/-.  ` '  .-\|/-.  `
+         \ | / \                            |             |
+        -.\|/.- \                 ^         )             )
+     _   / |    .-,\-------.     / \        |             |                 _
+    | |_o_/) /  .-(o>         \ / .------.  (, | ,   , | ,(        .------.| |
+   _| |_  /|    ( ) )          /            || |/|   | |/||     /         _| |
+  ,\ |/|   |    ||  ||       /              ||/| |   |/| ||   /           | |
+.-(o>|_|       `` _   . ' .  , : ,     .      .          `,     ,  ` .'_.--.__
+( )|)|         , | |_  ,..    .  :         ,`                `  ,  .: /   | |\
+|| |||    ..   , |_  |,   .   :,           `'            ,    '     '(________
       '          . |_| .     .   , : .    .,  . '  : ':  : :    .     :  : '
       :  `           '  : `    ` ,.  . ' .'  ,'  .       ,  '.  `   :   '  .
 ```
 <!-- /dump -->
 
 - **Action `f`, sandstorm or tornado** (a coin toss): a sandstorm blows grains across the whole screen for about 16
-  seconds while the sky turns ochre. A tornado crosses the scene instead, whirls up sand and throws every animal in its
+  seconds while the sky turns ochre. A tornado, about two thirds as tall as the screen, crosses the scene instead, whirls up sand and throws every animal in its
   path into the air; they land dazed and walk on. Pressing again during a tornado adds the sandstorm.
 - **Sandworm** (`x`): a huge banded worm crawls through the dunes and lashes out a tongue at the animals on the ground
   ahead of it, swallowing each one it reaches (what flies is spared). A tornado that crosses its path is swallowed
@@ -274,11 +274,60 @@ only what you could feel through the ground.
 - **Big meteor** (`X`): a speck in the sky grows bigger as it falls and hits with an impact that spans the entire width of
   the screen: a flash, a crater across the full width and a wave of dust and rock to both edges.
 
+## Fireplace
+
+![The fireplace by day](../../Resources/Diorascii_Fireplace_Day.png)
+
+A log fire in a brick fireplace that fills the whole screen: bricks that the fire lights, a stone hearth with a bed of coals
+and a stack of five logs, with flames that rise in tongues, sway and part, and sparks that pop off the wood. There are no
+animals; the fire is the whole scene. By day it burns in full, at night it is reduced to glowing embers with a small
+flame now and then, and the light on the walls changes with it, gradually over dusk and dawn. The sound follows the
+fire: by day a low roar, the hiss of the flames and the crackling of the wood in clusters, at night only the soft ticking
+of the embers. A log breaks like the crackling, only louder, with a few quick snaps and a shower of ticks. (In the text picture below
+the solid flames are blank, because they are made of color, not characters.)
+
+<!-- dump: --scene fireplace --seed 2 --dump 200 --hour 12 --size 78x20 -->
+```text
+  |    |. |    |.   |    |    |    |    ( *       |    |    |    |      | .  |
+  |    |. |    |.   |    |"*  |    |       ")|    |    |    |    |      | .  |
+______________________________________________(_______________________________
+|    |     . |    |    |    |    |    |        '|  ''.  " |    |    | |  . |
+|    |     . |    |    |    |    |    |         |    | '  |"   |    | |  . |
+_______________________________________)_         ______(_____________________
+  |    |. |    |  . |    |    |    |          '+ `))   |  " (    |      |.   |
+  |    |. |    |  . |    ("   |    |             '|   "*)''\| "  |      |.   |
+_____________________)   \ ____")(___)(""        ________")___________________
+|    |       |    |    ()        \  *\      "  \)  )      \*  .|  . | |    |
+|    |       |    |    | '()*  ( |   (*\*                 |'  .|  . | |    |
+______________________      ~=~ ~=~ \~~/~  ~~|~    ~~~=____\__________________
+  |    |  |    |    |)    ( | \      \"|\*| = |        )  " |    |.     |    |
+  |    |  |    | *" "   )|)=\    =/  *\(=\\/    = |" | |'   |    |.     |    |
+_________________(   ( \|~~/  = /~~("** ('(~|~ |~ =*\" ~|\~~~\)_______________
+|    |       |   (/   **       /= *\(")" '( =  \  \      /  / )|    | |    |
+|    |       (=\\   ~\"~/~ \=/ ~/  |*  *\ ~~ *\~  ~~'= =~|~=| )|    | |    |
+__________..:( =  \\( \   \  /  "'()"  '/ |\"'\   \  /  /\ /  )(:..:__________
+==========....::.:..:o..:..:.....:..o:oo.o..:o.:o......:oo....:o..:o==========
+          .:o:.:.:o.oo.:o.::..::o.:....:...:o:o::..o..oo:oo.o:o.o:::      .  .
+```
+<!-- /dump -->
+
+- **Action `f`, collapse a log**: the upper log breaks in two and one half falls onto the logs below. It lands in a shower of
+  sparks that stream up for a few seconds while the flames leap up (by night too, when only embers glow). One collapse at
+  a time; now and then a fresh log is laid on the stack and the smallest one burns away.
+- **Water** (`x`): a splash of water, two thirds as wide as the fire, comes down from the top of the screen and nearly
+  puts the flames out. A cloud of white steam billows up over the wall, and as the soaked wood smoulders it turns into grey
+  smoke that thins out and drifts away while the flames slowly grow back, over about a minute, to their full extent by day, or
+  by night to glowing embers with a small flame now and then. When the fire is alive again the smoke is gone.
+- **Burning down** (`X`, one time in five when it comes by itself): the logs break apart one after another and burn away
+  to a few glowing stumps, and only a few embers are left in the dark firebox. Then fresh logs are laid on, air is blown into
+  the embers in puffs (pale streaks sweep over the coals, which glow brighter and throw sparks), and the logs catch fire
+  and grow to full flames again (by night, back to embers).
+
 ## About the rare events
 
 A rare event turns up every few minutes (the first after two to five minutes). It announces itself by arriving: it
-crosses the scene, strikes halfway across and moves on. `x` picks like the timer does, so most of the time the first
-one; `X` always summons the second one, which on its own turns up one time in five. The dead do not stay dead: animals
+crosses the scene, strikes halfway across and moves on. `x` always summons the first one and `X` always the second, which
+on its own (by the timer) turns up one time in five. The dead do not stay dead: animals
 walk back in one by one over the next minute or so, the flagpole is planted again and the buildings are rebuilt.
 Sleeping animals die unseen.
 

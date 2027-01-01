@@ -27,16 +27,18 @@ enum class EmitterKey : uint8_t {
   Submarine,  ///< the poison-leaking submarine ("submarine")
   Flood,      ///< the front of the flood's wall of water (not a creature: at ground level)
   Alien,      ///< the moon's alien ("alien")
-  Meteor      ///< the big meteor on its way down (not a creature: the asteroid's sprite, its level is how far it has fallen)
+  Meteor,     ///< the big meteor on its way down (not a creature: the asteroid's sprite, its level is how far it has fallen)
+  Hearth,     ///< the fire in the fireplace (not a creature: the middle of the bed of coals; its level is 1 while the scene is the fireplace)
+  Stream      ///< the splash of water thrown onto the fire (not a creature: where it hits; its level is how hard)
 };
 /// Number of EmitterKey values.
-inline constexpr int kEmitterKeys = 19;
+inline constexpr int kEmitterKeys = 21;
 
 /// The tag or sprite name behind an emitter key, as `World::nearness` takes it; null for the keys that
-/// are not creatures (Fire, Flames, Avalanche, Flood and Meteor).
+/// are not creatures (Fire, Flames, Avalanche, Flood, Meteor, Hearth and Stream).
 inline const char* emitterTag(EmitterKey key) {
   static constexpr const char* kTags[kEmitterKeys] = {"gloom", "whale", "tornado", "sandworm", "siren", "wail", "train",
-                                                      "plane", "winged_titan", "chopper", "beast", "titan", nullptr, nullptr, nullptr, "submarine", nullptr, "alien", nullptr};
+                                                      "plane", "winged_titan", "chopper", "beast", "titan", nullptr, nullptr, nullptr, "submarine", nullptr, "alien", nullptr, nullptr, nullptr};
   return kTags[static_cast<int>(key)];
 }
 
@@ -57,7 +59,10 @@ enum class EventKind : uint8_t {
   Impact,  ///< a meteorite strikes the ground (strength: 1 small, 2 the big one)
   Crush,   ///< a sandworm or kraken crushes something (strength: how many things)
   Squeal,  ///< an animal is buried by an avalanche (strength: 1)
-  Shot     ///< a poacher fires a rifle, at the muzzle (strength: 1)
+  Shot,    ///< a poacher fires a rifle, at the muzzle (strength: 1)
+  Pop,     ///< the wood of the fire cracks and throws sparks, where they fly up (strength: 1)
+  Collapse,  ///< a log breaks in two, where it breaks (strength: 1)
+  Land     ///< the broken half lands on the logs below, where it lands (strength: 1)
 };
 
 /// A one-off sound with the place it happened. Plain data, so it can travel through a lock-free queue.

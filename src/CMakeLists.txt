@@ -23,6 +23,7 @@ add_library(diorascii_core STATIC
   core/assets.cpp
   core/world.cpp
   core/city.cpp
+  core/fireplace.cpp
   core/disasters.cpp
   core/ambience.cpp
   core/audition.cpp

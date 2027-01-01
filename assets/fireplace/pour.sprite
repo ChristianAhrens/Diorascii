@@ -1,0 +1,7 @@
+name: pour
+facing: right
+habitat: ground
+speed: 0..0
+behaviors: pour
+--- art
+ 

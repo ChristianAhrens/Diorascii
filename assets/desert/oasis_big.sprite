@@ -1,6 +1,7 @@
 name: oasis_big
 habitat: ground
 solid: yes
+pond: yes
 depth: 16
 fps: 2
 --- art

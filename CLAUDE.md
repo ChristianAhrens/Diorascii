@@ -1,6 +1,6 @@
 # Diorascii - guide for AI collaborators
 
-Diorascii is a C++20 ASCII-art scene app for the terminal (aquarium, forest, desert, mountains, city, moon):
+Diorascii is a C++20 ASCII-art scene app for the terminal (aquarium, forest, desert, mountains, city, moon, fireplace):
 MIT licensed, all code and art original, zero runtime dependencies. Read this file first; the detail
 is in [docs/ai/](docs/ai/README.md). For how the Apple sound path (immersive multichannel, AirPods 3D audio) came to be and what to reuse, read [docs/ai/apple-immersive-audio.md](docs/ai/apple-immersive-audio.md).
 
@@ -41,13 +41,14 @@ is in [docs/ai/](docs/ai/README.md). For how the Apple sound path (immersive mul
     scripts/package-macos.sh 1.2.3      # macOS DMG; signs+notarizes locally, ad-hoc on CI
     scripts/release-notes.sh Unreleased # preview the next GitHub release text
     scripts/bench-audio.sh              # CPU cost of the ambient synth per scene and speaker layout
+    scripts/render-stills.sh stills     # README/manual pictures (Resources/*.png) rendered from the simulation; `video <scene> <day|night>` for a clip (macOS)
     build/<preset>/src/diorascii --audio-layout 7.1.4   # speaker layout of the sound (auto by default)
     build/<preset>/src/diorascii --list-sounds          # every synthesized sound
     build/<preset>/src/diorascii --sound city.siren     # play chosen sounds once (this makes noise)
 
 ## Where things are
 
-    src/core    simulation, frame buffer, menu, ambient-sound synth, its sound catalogue and audition setup, speaker layouts and panning, lock-free thread hand-over, stage positions of sounds, placed sounds (headless, deterministic per seed)
+    src/core    simulation, the fireplace's fire (fireplace.*), frame buffer, menu, ambient-sound synth, its sound catalogue and audition setup, speaker layouts and panning, lock-free thread hand-over, stage positions of sounds, placed sounds (headless, deterministic per seed)
     src/term    VT/ANSI encoder + posix/windows terminal backends
     src/audio   playback wrapper: AVSampleBufferAudioRenderer on macOS, tvOS and iOS (hands the system tagged multichannel PCM; it places the channels and spatializes on AirPods), miniaudio on Windows and Linux; both use the layout the negotiation in src/core/negotiate.* chose
     src/app     Session (shared interactive state, no I/O) + command line and terminal loop

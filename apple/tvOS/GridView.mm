@@ -22,8 +22,11 @@ struct CachedGlyph {
   CGSize _cell;
   /// Distance from the top of a cell to the text baseline.
   CGFloat _baseline;
-  /// Where the grid starts: the safe area's top-left corner, snapped to the cell grid.
+  /// Where the grid starts: the view's top-left corner plus half of the remainder that is too
+  /// small for another cell, on the pixel grid.
   CGPoint _origin;
+  /// Device pixels per point (1 at 1080p, 2 at 4K); everything is placed on this grid.
+  CGFloat _scale;
   int _columns, _rows;
   /// Glyph lookups, keyed by code point and weight, so a frame costs no text layout.
   std::unordered_map<uint64_t, CachedGlyph> _glyphs;
@@ -31,22 +34,35 @@ struct CachedGlyph {
   NSMutableArray* _fallbackFonts;
 }
 
-/// Font size of the grid. At the Apple TV's 1920 by 1080 points this gives about 130 columns
-/// across the safe area, a quarter more than the 28 point size it started with (28 / 1.25).
-static const CGFloat kFontSize = 22.4;
+/// Columns and rows of the grid on a 16:9 screen. tvOS lays out 1080p and 4K alike in 1920 by
+/// 1080 points (4K only draws the same cells with twice the pixels), so a cell is exactly 10 by
+/// 20 points and the grid fills the screen to the last point: 192 by 54 cells. The font size
+/// follows from the cell width.
+static const int kTargetColumns = 192;
+static const int kTargetRows = 54;
 
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
     self.backgroundColor = UIColor.blackColor;
     self.opaque = YES;
     self.clearsContextBeforeDrawing = NO;
-    _font = [UIFont monospacedSystemFontOfSize:kFontSize weight:UIFontWeightRegular];
-    _boldFont = [UIFont monospacedSystemFontOfSize:kFontSize weight:UIFontWeightBold];
-    const CGSize adv = [@"M" sizeWithAttributes:@{NSFontAttributeName : _font}];
-    // Cells may be fractions of a point; backgrounds are snapped to whole points when drawn, so
-    // neighbouring cells meet without anti-aliased seams.
-    _cell = CGSizeMake(adv.width, _font.lineHeight);
-    _baseline = _font.ascender;
+    _scale = UIScreen.mainScreen.scale;
+    // The advance of a monospaced font is proportional to its size: measure it once at a
+    // reference size and scale the font so that kTargetColumns cells span the screen.
+    const CGFloat reference = 100;
+    const CGFloat ratio =
+        [@"M" sizeWithAttributes:@{
+                 NSFontAttributeName : [UIFont monospacedSystemFontOfSize:reference weight:UIFontWeightRegular]
+               }].width / reference;
+    const CGSize screen = UIScreen.mainScreen.bounds.size;
+    const CGFloat size = screen.width / kTargetColumns / ratio;
+    _font = [UIFont monospacedSystemFontOfSize:size weight:UIFontWeightRegular];
+    _boldFont = [UIFont monospacedSystemFontOfSize:size weight:UIFontWeightBold];
+    // Cells are whole points, so neighbouring backgrounds meet without anti-aliased seams and
+    // every glyph sits at the same offset inside its cell. The font's own line height is a little
+    // shorter than the cell; the text is centred in it.
+    _cell = CGSizeMake(screen.width / kTargetColumns, screen.height / kTargetRows);
+    _baseline = _font.ascender + (_cell.height - _font.lineHeight) / 2;
     _fallbackFonts = [NSMutableArray array];
   }
   return self;
@@ -69,13 +85,21 @@ static const CGFloat kFontSize = 22.4;
   return nil;  // no highlight around the whole screen
 }
 
+/// Rounds a length to whole device pixels.
+- (CGFloat)snap:(CGFloat)value {
+  return round(value * _scale) / _scale;
+}
+
 - (void)layoutSubviews {
   [super layoutSubviews];
-  const CGRect area = self.safeAreaLayoutGuide.layoutFrame;
-  _columns = MAX(1, static_cast<int>(area.size.width / _cell.width));
-  _rows = MAX(1, static_cast<int>(area.size.height / _cell.height));
-  _origin = CGPointMake(round(area.origin.x + (area.size.width - _columns * _cell.width) / 2),
-                        round(area.origin.y + (area.size.height - _rows * _cell.height) / 2));
+  // The whole view, not the safe area: current televisions do not overscan, and the safe area's
+  // margins would show as black borders around the picture.
+  const CGRect area = self.bounds;
+  // The small addend keeps an exact fit from rounding down to one cell less.
+  _columns = MAX(1, static_cast<int>(area.size.width / _cell.width + 1e-6));
+  _rows = MAX(1, static_cast<int>(area.size.height / _cell.height + 1e-6));
+  _origin = CGPointMake([self snap:area.origin.x + (area.size.width - _columns * _cell.width) / 2],
+                        [self snap:area.origin.y + (area.size.height - _rows * _cell.height) / 2]);
 }
 
 - (int)columns { return _columns; }
@@ -157,8 +181,8 @@ static const CGFloat kFontSize = 22.4;
       }
       if (!(bg == defaultBg)) {
         setColor(bg);
-        const CGFloat x0 = round(_origin.x + x * _cell.width), x1 = round(_origin.x + end * _cell.width);
-        const CGFloat y0 = round(_origin.y + y * _cell.height), y1 = round(_origin.y + (y + 1) * _cell.height);
+        const CGFloat x0 = _origin.x + x * _cell.width, x1 = _origin.x + end * _cell.width;
+        const CGFloat y0 = _origin.y + y * _cell.height, y1 = y0 + _cell.height;
         CGContextFillRect(ctx, CGRectMake(x0, y0, x1 - x0, y1 - y0));
       }
       x = end;
@@ -178,7 +202,7 @@ static const CGFloat kFontSize = 22.4;
       dio::Rgb fg, bg;
       colorsOf(c, fg, bg);
       setColor(fg);
-      CGPoint position = CGPointMake(round(_origin.x + x * _cell.width), -round(_origin.y + y * _cell.height + _baseline));
+      CGPoint position = CGPointMake(_origin.x + x * _cell.width, -[self snap:_origin.y + y * _cell.height + _baseline]);
       CGGlyph glyph = g.glyph;
       CTFontDrawGlyphs(g.font, &glyph, &position, 1, ctx);
     }

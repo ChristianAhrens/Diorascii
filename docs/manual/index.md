@@ -26,15 +26,17 @@ source, see [Installation](install.md#apple-tv-tvos-and-ios).
 
 ## What you get
 
-- **Six scenes**: an aquarium, a forest with a river, a desert with an oasis, a mountain range from the meadow up to
-  the snow, a city and the surface of the moon. Each is full of animals or vehicles that live their own lives.
+- **Seven scenes**: an aquarium, a forest with a river, a desert with an oasis, a mountain range from the meadow up to
+  the snow, a city, the surface of the moon and a log fire in a fireplace. All but the last are full of animals or
+  vehicles that live their own lives.
 - **A day and night cycle**: sun, moon and stars cross the sky, the colors turn, most animals go to sleep, and you
   can pin the time of day or let it follow your computer's clock.
 - **A mode that runs itself**: by default Diorascii goes through all the scenes by itself, each for one full day and
   night with a rare event and regular events along the way, so it can be left running as a screensaver; the *user
   mode* (`--user`, or the `o` key) gives you the control instead.
 - **Things to do**: every scene has an *action* (feed the fish, make it rain, call an ambulance, strike the moon with
-  a meteor...) and two rare *catastrophes* (a kraken, a flood, a yeti, monsters fighting in the city...).
+  a meteor, collapse a burning log...) and two rare *catastrophes* (a kraken, a flood, a yeti, monsters fighting in the city...; the
+  fireplace has a splash of water and the logs burning down to embers).
 - **Sound, stereo or immersive**: ambient sound for every scene, synthesized while it runs, which follows what happens
   on screen. *Immersive* (the default) plays on all the speakers of a surround system, up to 9.1.6 with height
   speakers, and gives AirPods their 3D audio on macOS and Apple TV; *stereo* is a plain pair. See [Sound](usage.md#sound).
@@ -77,6 +79,11 @@ Every scene, by day and by night (on the moon: by lunar day and by earthrise):
     <th>Moon</th>
     <td align="center"><img src="../../Resources/Diorascii_Moon_Day.png" alt="The moon by day" width="400"></td>
     <td align="center"><img src="../../Resources/Diorascii_Moon_Night.png" alt="The moon by night" width="400"></td>
+  </tr>
+  <tr>
+    <th>Fireplace</th>
+    <td align="center"><img src="../../Resources/Diorascii_Fireplace_Day.png" alt="The fireplace by day" width="400"></td>
+    <td align="center"><img src="../../Resources/Diorascii_Fireplace_Night.png" alt="The fireplace by night" width="400"></td>
   </tr>
 </table>
 

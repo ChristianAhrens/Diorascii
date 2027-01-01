@@ -5,7 +5,7 @@
 [![Windows](https://github.com/ChristianAhrens/Diorascii/actions/workflows/windows.yml/badge.svg)](https://github.com/ChristianAhrens/Diorascii/actions/workflows/windows.yml)
 
 Animated ASCII scenes for your terminal: an underwater aquarium, a forest with a
-river, a desert with an oasis, a mountain range from the meadow up to the snow, a city with skyscrapers, traffic and trains, the surface of the moon, and more to come. Written in C++20 as one small, self-contained binary with
+river, a desert with an oasis, a mountain range from the meadow up to the snow, a city with skyscrapers, traffic and trains, the surface of the moon, a log fire in a brick fireplace, and more to come. Written in C++20 as one small, self-contained binary with
 no runtime dependencies. Truecolor with automatic 256-color fallback, or a
 terminal-themed look that follows your own colors.
 
@@ -48,6 +48,11 @@ Every scene by day and by night (on the moon: by lunar day and by earthrise).
     <th>Moon</th>
     <td align="center"><img src="Resources/Diorascii_Moon_Day.png" alt="The moon by day" width="400"></td>
     <td align="center"><img src="Resources/Diorascii_Moon_Night.png" alt="The moon by night" width="400"></td>
+  </tr>
+  <tr>
+    <th>Fireplace</th>
+    <td align="center"><img src="Resources/Diorascii_Fireplace_Day.png" alt="The fireplace by day" width="400"></td>
+    <td align="center"><img src="Resources/Diorascii_Fireplace_Night.png" alt="The fireplace by night" width="400"></td>
   </tr>
 </table>
 
@@ -114,9 +119,10 @@ actions (up, down, left, right, select, back), so any input device can use it.
 |---|---|---|
 | Aquarium | Feed the fish | a clump of eight twinkling flakes of food sinks from the surface (at most 30 at once); fish swim over and eat them, and the action's name flashes on screen so you can tell it worked |
 | Forest | Make it rain | it rains for about 18 seconds (pressing again keeps it going): drops streak down at a slant and splash on the bank and in the river, clouds roll in and the light dims, then it clears up again |
-| Desert | Sandstorm or tornado | a coin toss each time. A sandstorm blows grains across the whole screen for about 16 seconds while the sky turns ochre and the sun disappears. A tornado crosses the scene instead, weaving, whirling up sand and **throwing every animal in its path into the air**; they land dazed, and then walk on. Pressing again during a tornado brings the sandstorm on top of it. |
+| Desert | Sandstorm or tornado | a coin toss each time. A sandstorm blows grains across the whole screen for about 16 seconds while the sky turns ochre and the sun disappears. A tornado about **two thirds as tall as the screen** crosses the scene instead, weaving, whirling up sand and **throwing every animal in its path into the air**; they land dazed, and then walk on. Pressing again during a tornado brings the sandstorm on top of it. |
 | Mountains | Snowstorm | an icy wind sweeps snow across the whole screen for about 22 seconds: flakes race sideways while they settle, the peaks and the sun vanish in a pale whiteout, the birds fall silent and the wind howls (see below) |
 | City | Call an ambulance | an ambulance drives through the streets with its lights flashing |
+| Fireplace | Collapse a log | the upper log of the stack breaks in two and one half falls down onto the logs below; it lands in a shower of **sparks that stream up** the chimney for a few seconds while the flames leap up (by night too, when only embers glow). One collapse at a time. Now and then a fresh log is laid on the stack, and the smallest log burns away |
 | Moon | Meteor strike | a meteorite streaks down and hits the ground: it wrecks everything standing there, digs a crater and throws up debris and dust that drift back down slowly under the moon's low gravity. Dust then fills the crater gradually, shallow rim first, until the ground is smooth again. Rovers drive down into the crater and climb out as it fills. |
 
 New scenes define their own action in their `*.scene` file (see below).
@@ -162,6 +168,21 @@ down into the valley and across the stream**. Trees, bushes and animals in its p
 eagles are above it. The white swath, scattered with rubble, lies over the land and fades after about 40
 seconds, the water coming back last; what was buried grows or walks back in over the next minute.
 
+### The fireplace
+
+A log fire in a brick fireplace that fills the whole screen: a back wall of bricks with mortar courses that the fire lights
+(bright near the flames, dim and sooty towards the top and the sides), darker side walls, a stone hearth with a bed of coals
+and a stack of five logs with a cut face at each end. There are no sprites: the flames are a field of heat that is fed
+from the bed and from the top of every log, rises in tongues that sway and part, and cools as it goes, and is drawn as colored
+cells from dark red through orange and yellow to pale yellow, with ragged edges made of characters. The logs show through the
+flames and glow in their cracks; sparks pop off the wood now and then. The fire follows the time of day (see below) and
+the flames, the glow and the light on the walls change together. In the terminal styles the fire is drawn with characters only (`. : * % # @`).
+The picture is sized to the screen; under 24 columns by 10 rows only the wall is drawn.
+
+The action collapses a part of the wood, and the catastrophes throw a splash of water on the fire or burn the logs down to embers (see the tables above). The fire is
+simulated in `src/core/fireplace.*` in fixed 20 ticks a second from its own random numbers, so a seed gives the same fire on every machine
+and at every frame rate.
+
 ### Day and night
 
 The aquarium, the forest, the desert and the mountains have a day and night cycle (a full day takes four minutes).
@@ -169,6 +190,8 @@ The sun crosses the sky by day and the moon by night, the sky and the water dark
 turn blue at night with a red glow at sunrise and sunset, and stars come out. Creatures
 can belong to the day or the night: butterflies and birds by day, fireflies by night.
 Clouds from the forest's rain dim the day, too. The moon has a cycle of its own: it has no atmosphere, so the sky stays black with its stars all the time. By day a large sun stands high in the sky over a slightly lighter grey ground; by night the earth rises over a darker, cooler one.
+
+The fireplace has no sky. Its day and night decides how the fire burns: **by day it burns in full** (tall flames that light the bricks all around), **at night it is reduced to embers**: a steady glow of coals, a dim warm light on the wall and a small flame now and then. The change is gradual over dusk and dawn.
 
 At night **most animals sleep**: a share of every species (about 70% for most) disappears
 and stays frozen where it is, each at its own bedtime, so herds and schools thin out
@@ -213,6 +236,7 @@ see [Tuning the sound design](#tuning-the-sound-design)):
 | Desert | a dry, steady wind, a few crickets at night; in a sandstorm the wind howls with the hiss of blown sand, and a tornado crossing the scene adds a deep, turning roar. The sandworm shakes the ground as it nears, bellows with a very deep, trumpeting roar while it crosses, and each animal it swallows is chewed with a series of low, grumbling crunches. The poachers' helicopter beats the air with its rotor, and every rifle shot is the sharp crack of lightning with none of its roar |
 | Mountains | thin alpine wind, a gurgling stream and now and then, by day, the shrill cry of an eagle or a woodpecker drumming on a tree. A snowstorm brings a howling icy wind with a gliding whistle and the hiss of ice crystals, and silences the eagle and the woodpecker; an avalanche creaks, then breaks with a burst of crackling and swells into a deep rumble with the roar of tumbling snow and rock, crackling and thumping as it knocks down trees and boulders on its way, and every animal it buries lets out a short, muffled squeal. The yeti's steps thud through the ground and it lets out a deep, hoarse shout now and then |
 | City | a steady murmur of traffic that thins out at night, cars passing by with a sinking engine note, a horn (sometimes two honks, sometimes one long blast) from time to time, the quick two-tone siren of the ambulance and the slow, wailing siren of the fire engine (which drives off without it once the fire is out), trains that rumble and beat out the regular "klack-klack, klack-klack" of the wheels over the rail joints (slower as they slow down) and sound their horn as they arrive, then fall silent at the station apart from the squeal of the brakes on the way in and the hiss of the air as they stop, a faint jet when a plane is on its approach, and the roar and crackle of a burning skyscraper. When the monsters fight, their heavy steps shake the ground and the lizard's deep, rough bellow, which dies away slowly, alternates with the winged one's shrill, torn scream (which is gone for good once the winged one has fallen); every stream of fire and plasma has its own roaring whoosh that is ripped by small tears and sharp zaps |
+| Fireplace | by day the fire in full: a low roar of the flames, the hiss of the flames over it and a crackling of the wood that comes in clusters, with an occasional loud crack and a deep thump of a log settling; the crackling is placed on the fire and the sound fills the room round it. At night only the embers are left: a faint breath, soft ticks and a thump now and then, with no hiss. A log breaks like the crackling, only more prominent (as in a recording of sticks breaking): two or three quick broadband snaps, the loudest not the first, then a shower of ticks; a twig breaks like that now and then, smaller. As the broken half lands there is a thump and the rattle of the logs, and the crackling races for a few seconds (the sparks). The water is a splash from where it hits the logs, then steam and the sizzle of the soaked wood that fade as the flames come back. In the burning down every log that breaks is heard where it breaks, and every log that is laid on lands with a thump; the air blown into the embers is a soft, breathy swell in four puffs |
 | Moon | no air, so only what could be felt through the ground: a faint, deep drone. A meteor strike thuds up through the ground, with a dull rumble and debris pattering down slowly; the alien's flash comes with an eerie warble. The big meteor is a rumble in the ground that swells as it comes down, ending in the thud of the impact |
 
 ### Speaker layouts
@@ -270,12 +294,12 @@ the scene, so they differ slightly from how they sound in the app.
 Every scene has a rare catastrophe that turns up every few minutes (the first one after
 two to five minutes) and wipes out life. It is announced by its arrival: it crosses the
 scene, strikes halfway across, and moves on. Press `x`, or choose *Rare event* in the menu,
-to summon it right away instead of waiting.
+to summon this first catastrophe right away instead of waiting (always that one, never the second).
 
 Every scene has a **second catastrophe** (see below), which replaces the first one
 one time in five (the weights in the scene's `--- rare` list are 1 and 0.25). Press `X` (shift),
-or choose *Other rare event* in the menu (`--rare-other` for `--dump`), to see it right away;
-a plain `x` picks by the odds like the timer does.
+or choose *Other rare event* in the menu (`--rare-other` for `--dump`), to see it right away.
+Only the timer picks by the odds.
 
 | Scene | Catastrophe | What happens |
 |---|---|---|
@@ -289,6 +313,8 @@ a plain `x` picks by the odds like the timer does.
 | Mountains | Yeti | **second catastrophe**: an abnormally large, white-furred yeti climbs over the highest ridge from the back (it first rises out of the mountain's outline, hidden by it), then comes down the slope into the valley and **hunts down the animals on the ground**: it does not strike from a distance but has to walk right up to each animal, so it crosses the scene again and again; it roars and its steps thud; then it goes back up and over (what flies is out of its reach) |
 | City | Fire | a skyscraper catches fire: flames lick up its facade and over the roof, smoke billows, a fire engine races through the street with its siren, **parks in front of the building and sprays it with jets of blue water**, which puts the fire out sooner, and drives off without its siren as soon as the last fire is out. Most of the time the fire is beaten and the building is wrapped in scaffolding with a crane and **renovated** with new looks. **Sometimes the fire wins**: it spreads to 3 to 5 neighbouring buildings one after another, they all **burn down** (they collapse into smouldering rubble), the engine leaves when the flames are out, and it takes a long while, about a minute and a half, before everything is **rebuilt** from the rubble. From the arrival of the engine until the last building is back, the site (wider if the fire has spread) is **cordoned off** with barriers across the road and both sidewalks: all other vehicles and people stop in front of them and wait |
 | City | Monster fight | **second catastrophe**: a giant lizard with glowing blue spines walks in from one side and a winged, spiny monster flies in from the other and lands; both are drawn as dark, solid bodies with a clear outline of dashes and slashes. They fight by spitting **streams of fire at each other, blue from the lizard and violet from the winged one** (now one, now the other, now both at once), each about 33 rows tall. Everyone on the streets, **people and vehicles alike, panics and runs off the screen** as soon as the monsters appear, and nothing new comes until it is over. As soon as they start to fight, **fire spreads from where they stand outwards**: building after building catches fire, burns for a few seconds and comes down, until the winged one falls and the lizard walks on across the city. **Dozens of buildings are left as ruins**; once the fight is over, **the rebuilding starts in the middle and spreads outwards** in the same way |
+| Fireplace | Water | a **splash of water, two thirds as wide as the fire, comes down from the top of the screen** onto the flames, and the fire is nearly put out at once. A **cloud of white steam** billows up over the wall, then the soaked wood smoulders and the cloud turns **grey smoke** that thins out and drifts away; the **flames slowly grow back** meanwhile, over about a minute, to their full extent by day, or by night to the glowing embers with a small flame now and then. When the fire is alive again the smoke is gone |
+| Fireplace | Burning down | **second catastrophe**: the **logs break apart** one after another and burn away to a few small glowing stumps; the flames die and only a **few embers** are left in the dark firebox. After a while **fresh logs are laid on** one by one, and **air is blown into the embers** in puffs (pale streaks sweep over the coals, which glow brighter and throw sparks) until the logs catch fire and the flames grow to their full size again (by night, to the embers) |
 | Moon | Alien | an alien walks across the surface and **destroys the flagpole and the rover each at the moment it passes them** (a rover that drives out of its way is spared), and nothing else |
 | Moon | Big meteor | **second catastrophe**: a speck appears in the black sky, far away, and **grows bigger and bigger** as it falls (a rumble builds up in the ground); it hits the surface and the **impact spans the entire width of the screen**: the whole screen flashes, a crater is dug across the full width (deepest where it hit), everything standing on the ground is wrecked, and a wave of dust and thrown rock runs out to both edges and drifts back down slowly under the low gravity. Rovers, flags, rocks and the lander are replaced later |
 
@@ -384,6 +410,8 @@ Header keys:
 | `lash-shot: yes` | the lashes of a catastrophe are rifle shots (a straight, quick tracer line, counted by the sound) rather than tongues or tentacles; with `strike-aim: around` and `strike-reach` (the poachers' helicopter) |
 | `strike-sprite`, `screen-flash`, `storm-rain` | a bolt that hits the ground under the attacker, seconds of screen flashing (two quick flashes), and seconds of rain it brings (needs a weather action in the scene) |
 | `tag: gloom` | the scene darkens (like heavy weather) while this sprite is around |
+| `pond: yes` | an oasis pond (solid water blocks): its outline is made anew each time it is placed (the width varies by a few cells, the banks are rounded, lean and sometimes have a bay), the ripples of the authored frames cut to it |
+| `fit-height: 0.66` | a tornado sprite (the `weather` action's funnel): it is redrawn to this share of the scene's height (at most what is above the ground, at least 5 rows) each time one comes, keeping the proportions of the authored one, so it is as tall on a big terminal as on a small one |
 | `backing: 0.5` | darkens the background behind the sprite's glyphs by this share (full style only), so light sprites stay readable on bright and dark backdrops |
 | `hop-period`, `hop-height` | seconds per hop and hop height in rows, for the `hop` behavior |
 | `destructible: no` | survives meteor strikes (ground sprites are destructible by default) |
@@ -434,6 +462,8 @@ Behaviors:
 | `drive` | a city vehicle: drives along the main road in its lane, can turn off into side streets (`turns`) and shows its five views as it turns; stops in front of a cordon |
 | `engine` | the fire engine: drives to the burning building with its siren, parks, sprays water, leaves without the siren once no building burns, and cordons the site with barriers while it stays |
 | `blaze` | the city's rare event (an invisible sprite): sets a skyscraper on fire; the fire is either beaten or spreads and burns 3 to 5 more buildings down, which are rebuilt later |
+| `pour` | the fireplace's common rare event (an invisible sprite): throws a splash of water onto the fire and ends when the flames have grown back |
+| `crumble` | the fireplace's second rare event (an invisible sprite): the logs break apart and burn down to embers, new logs are laid on, air is blown into the embers; ends when the fire burns in full again |
 
 ## Extending: scenes
 
@@ -448,7 +478,7 @@ scenes. See `assets/scenes/aquarium.scene`, `moon.scene` and `mountains.scene`.
     sky-fraction: 0.2               # share of the height above the surface (1 = all sky)
     ground-rows: 2
     stars: 23                       # one star per N sky cells
-    action: drop food               # what the f key does: drop | impact <sprite>, weather <sprite> [<funnel>], summon <sprite>, or none
+    action: drop food               # what the f key does: drop | impact <sprite>, weather <sprite> [<funnel>], summon <sprite>, collapse, or none
     action-label: Feed the fish     # text of the menu button
     gravity: 2.5                    # cells/s^2 for falling debris
     dust-settle: 40                 # seconds for dust to fill one row of a crater
@@ -466,6 +496,7 @@ scenes. See `assets/scenes/aquarium.scene`, `moon.scene` and `mountains.scene`.
     weather-duration: 18            # seconds a rain shower lasts
     overcast-tint: #c98e4c 0.75     # color (and strength) the scene turns towards in heavy weather
     day-night: yes                  # sun, moon, stars and dimming light
+    fireplace: yes                  # a log fire in a brick firebox that fills the whole screen (no sprites; the fire is simulated, see "The fireplace")
     city: yes                       # a skyline of skyscrapers behind a street (the ground rows are sidewalk, road, sidewalk)
     avenues: 3                      # side streets running off into the city (at most; fewer on narrow screens)
     skyline: 0.18..0.80             # height of the buildings as shares of the sky above the street (low offices to towers)
@@ -488,7 +519,7 @@ scenes. See `assets/scenes/aquarium.scene`, `moon.scene` and `mountains.scene`.
     # per-cols n: one more for every n columns, each somewhere else; a|b picks one of the sprites
     # anchor yes: the lines after it may use the alignments from-left, from-right and from-center, which
     # measure the margin from that decoration's left edge, right edge or middle (the desert's palms and reeds
-    # follow the oasis, whose size (oasis|oasis_small|oasis_big) and place are new every time)
+    # follow the oasis, whose size (oasis|oasis_small|oasis_big), shape and place are new every time)
 
     --- events                      # <sprite> <weight>; one at a time
     shark   3
@@ -603,7 +634,9 @@ version replace an older one). The Linux `.deb`, `.rpm` and `.tar.gz` are built 
     pages/     landing page deployed to GitHub Pages
     packaging/ installer definitions (Windows Inno Setup script)
     scripts/   build and packaging helpers, release-notes.sh (changelog section -> release text),
-               process-screengrabs.sh (screen recordings -> README stills and page clips)
+               process-screengrabs.sh (screen recordings -> README stills and page clips),
+               render-stills.sh (the same stills and clips rendered from the simulation, macOS)
+    tools/     development tools that are not part of the product (render/: the picture renderer of render-stills.sh)
     CHANGELOG.md  per-release changes; source of the version and of the release text
     tests/     dependency-free tests (ctest)
     docs/ai/   notes for AI collaborators: history, architecture, conventions, rules, open findings (see CLAUDE.md)
@@ -613,12 +646,12 @@ other frontends (such as a tvOS app) can be added without touching it.
 
 ## Status
 
-Six scenes (aquarium, forest, desert, mountains, city, moon) with original sprites; feeding, predation,
+Seven scenes (aquarium, forest, desert, mountains, city, moon, fireplace) with original sprites; feeding, predation,
 rain, sandstorms and tornadoes, snowstorms, meteor strikes with craters, avalanches, herds, hunting
 lions and bears, a day and night cycle with sleeping animals, scheduled events, rare catastrophes
-(kraken, thunderstorm, sandworm, avalanche, alien), synthesized ambient sound, three render styles
+(kraken, thunderstorm, sandworm, avalanche, alien, a splash of water on the fire, the logs burning down), synthesized ambient sound, three render styles
 and an ASCII menu work. For sound design, every synthesized sound can be listed and played on its own.
-A first tvOS app (see Build) shows the same scenes on the Apple TV; it is built from the same repository but not part of the release archives.
+A first tvOS app (see Build) shows the same scenes on the Apple TV, over the whole screen on a fixed 192 by 54 grid; it is built from the same repository but not part of the release archives.
 
 ## License
 

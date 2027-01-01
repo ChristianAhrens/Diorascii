@@ -14,6 +14,7 @@
 
 #include "core/assets.h"
 #include "core/color.h"
+#include "core/fireplace.h"
 #include "core/frame.h"
 #include "core/rng.h"
 #include "core/scene.h"
@@ -358,6 +359,14 @@ class World {
   /// Runs the fire that the `blaze` behavior stands for: sets a skyscraper alight, calls the fire
   /// engine, lets it burn out and renovates the building.
   void blazeStep(Entity& e, double dt);
+  /// The water of the fireplace's catastrophe: throws the splash on the first step, and ends when
+  /// the flames have grown back. Called by the `pour` behavior.
+  void pourStep(Entity& e, double dt);
+  /// The fireplace's second catastrophe: the logs break apart and burn down to a few embers, fresh logs are laid on and
+  /// air is blown into the embers until they burn again (the behavior `crumble`). Ends the entity when the fire burns in full.
+  void crumbleStep(Entity& e, double dt);
+  /// The fireplace of a fireplace scene (null in every other scene), for the sound and the tests.
+  const Fireplace* fireplace() const { return fireplace_.get(); }
   /// How strong the monsters' streams of fire are right now, from 0 (none) to 1: the loudest of the
   /// streams alight, following the swell of each (they shoot out, hold and die away).
   double flameLevel() const;
@@ -427,7 +436,7 @@ class World {
   TimeMode timeMode() const { return timeMode_; }
   /// Summons one of the scene's rare catastrophes now. Returns false if the scene has none or
   /// one is already under way.
-  /// @param pick which one: a weighted pick (like the scheduled ones), the scene's most likely
+  /// @param pick which one: a weighted pick (like the scheduled ones; the keys never use it), the scene's most likely
   ///        catastrophe, or its least likely one (the second), so that either can be seen without
   ///        waiting for the chance
   bool triggerRare(RarePick pick = RarePick::Weighted);
@@ -579,6 +588,9 @@ class World {
   /// debris, food...).
   /// @return the new entity (valid until the end of the step), or nullptr if the sprite is unknown
   Entity* spawnEffect(const std::string& spriteName, double x, double y, int z, double vx, double vy);
+  /// The same with a sprite at hand (one made for this occasion, such as a tornado fitted to the scene's height).
+  /// @return the new entity (valid until the end of the step), or nullptr if `sprite` is null
+  Entity* spawnEffect(const std::shared_ptr<const Sprite>& sprite, double x, double y, int z, double vx, double vy);
   /// Counts a catch. Called by predator behaviors.
   void noteEaten() { ++eaten_; }
   /// Counts an eaten food flake and records the sound at the point `cx`, `cy` (cells) of layer `z`.
@@ -854,6 +866,9 @@ class World {
   /// Tints the sea where the poison cloud lies.
   void renderToxin(Frame& out, Style style, const Light& light) const;
   /// Seconds until the next rare event; negative means none is scheduled yet.
+  /// The fire of a fireplace scene (see core/fireplace.h); null in the other scenes.
+  std::unique_ptr<Fireplace> fireplace_;
+  unsigned seenCracks_ = 0, seenLands_ = 0, seenCollapses_ = 0;  ///< the fireplace's counters as the last step saw them (each increase is a sound event)
   double rareTimer_ = 0;
   /// A wiped-out entity waiting to be brought back.
   struct Restock {
